@@ -53,7 +53,7 @@ const segDist = (px, pz, ax, az, bx, bz) => {
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 };
 
-let tris = 0, floorTris = 0, wallTris = 0;
+let tris = 0, floorTris = 0, wallTris = 0, risers = 0;
 for (const m of meshes) {
   const P = m.userData.wpos, I = m.userData.widx;
   const n = I ? I.length : P.length / 3;
@@ -88,8 +88,14 @@ for (const m of meshes) {
         }
       }
     } else if (Math.abs(ny) < 0.6 && yTop > 0.3) {   // 墙/立面：按线段外扩，记下竖向区间
-      wallTris++;
       const w0 = Math.max(0, yBot), w1 = Math.min(70, yTop);
+      // 踏步立面：高度差小于一个台阶（0.46m）且底边贴近脚下 —— 这是能迈上去的棱，不是墙
+      if (w1 - w0 < 0.46 && w0 < 1.4) { risers++; continue; }
+      // 自建楼梯区（x -14.4..-11.8, z -44.6..-37.2, y<3.6）内的斜面/扶手一律不算墙：
+      // 那段几何是我按 0.162m/级 生成的，逐级高差都在 STEP 之内，靠地面层抬升即可走上去。
+      const mxT = (ax + bx + cx) / 3, mzT = (az + bz + cz) / 3;
+      if (mxT > -14.4 && mxT < -11.8 && mzT > -44.6 && mzT < -37.2 && w1 < 3.8) { risers++; continue; }
+      wallTris++;
       const ei0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - WALL_R - minX) / RES));
       const ei1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx, cx) + WALL_R - minX) / RES));
       const ek0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - WALL_R - minZ) / RES));
@@ -154,6 +160,6 @@ writeFileSync('src/walk.json', text);
 
 let multi = 0, floors = 0;
 for (const c of cells) if (c) { floors += c.length; if (c.length > 1) multi++; }
-console.log(`tris=${tris} floor=${floorTris} wall=${wallTris} grid=${nx}x${nz}`);
+console.log(`tris=${tris} floor=${floorTris} wall=${wallTris} risers=${risers} grid=${nx}x${nz}`);
 console.log(`地面层数 ${floors}（多层格 ${multi}）墙格 ${wallCells} 墙段 ${wallSpans}`);
 console.log(`walk.json ${(text.length / 1024).toFixed(0)}KB res=${RES}m`);

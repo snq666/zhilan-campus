@@ -150,6 +150,41 @@ function spawnAt(x,z){
  }
  player.x=x;player.z=z;player.y=groundLow(x,z)??.13;vy=0;grounded=true
 }
+// 楼层瞬移：把玩家直接放到该层走廊环线上（主楼没有可走楼梯，用楼层选择代替爬楼）
+function goFloor(n){
+ const g=walkGrid();
+ const inGarden=n===0;
+ const idx=inGarden?0:Math.max(0,Math.min(routes.loop_points.length-1,n-1));
+ const pts=inGarden?routes.garden_points:(routes.loop_points[idx]||[]);
+ if(!pts||!pts.length)return;
+ const base=inGarden?routes.height[0]:(routes.height[idx]??.13);
+ const ANCH=[[-24.4,30],[-24.4,20],[24.4,30],[24.4,20],[0,47],[0,24],[-12,44],[12,44]];
+ const DIRS=[[0,-1],[0,1],[-1,0],[1,0]];
+ let best=null,bestScore=-1;
+ if(g&&!inGarden){
+  for(const[ax,az]of ANCH)for(const[dx,dz]of DIRS){
+   const k=cellAt(ax,az);if(k<0)continue;
+   for(let i=g.off[k];i<g.off[k+1];i++){const y=g.h[i]/100;
+    if(Math.abs(y-base)>.6)continue;
+    if(solidAt(ax,az,y))continue;
+    let run=0;for(let t=.5;t<=16;t+=.5){if(solidAt(ax+dx*t,az+dz*t,y))break;run=t}
+    if(run>bestScore){bestScore=run;best=[ax,az,y,dx,dz]}
+   }
+  }
+  if(best&&bestScore>=8){
+   player.x=best[0];player.z=best[1];player.y=best[2]+.002;vy=0;grounded=true;
+   yaw=Math.atan2(-best[3],-best[4]);pitch=0;sr.floor=String(n);
+   sr.floorDbg='anchor '+best[0]+','+best[1]+' y='+best[2]+' run='+bestScore;
+   return
+  }
+ }
+ let bx=pts[0][0],bz=pts[0][1],bd=1e9;
+ for(const[x,z]of pts){const d=(x-player.x)**2+(z-player.z)**2;if(d<bd){bd=d;bx=x;bz=z}}
+ player.x=bx;player.z=bz;player.y=(groundLow(bx,bz)??base)+.002;vy=0;grounded=true;
+ yaw=Math.atan2(-(pts[1]?pts[1][0]-bx:0),-(pts[1]?pts[1][1]-bz:-1));pitch=0;
+ sr.floor=String(n);
+ sr.floorDbg='fallback n='+n+' score='+bestScore;
+}
 function clearAt(x,z,y,r=1.1){
  const k=r/Math.SQRT2;
  for(const[dx,dz]of[[r,0],[-r,0],[0,r],[0,-r],[k,k],[k,-k],[-k,k],[-k,-k]])if(solidAt(x+dx,z+dz,y))return false;
@@ -170,7 +205,7 @@ function groundLow(x,z){
 const held=new Set();
 const EYE=1.62,STEP=.46,RADIUS=.36,GRAV=19;
 let mode='god',yaw=0,pitch=-.25,camPos=new T.Vector3(0,150,220);
-let player={x:0,y:.13,z:0},vy=0,grounded=false,godSpeed=26,dragLook=null;
+let player={x:0,y:.13,z:0},vy=0,grounded=false,godSpeed=58,dragLook=null;
 const dirOf=()=>new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
 function look(dx,dy,k=.0023){yaw-=dx*k;pitch=T.MathUtils.clamp(pitch-dy*k,-1.45,1.45)}
 function applyCam(){
@@ -213,7 +248,7 @@ function tryMove(dx,dz){
 }
 function stepWalk(dt){
  const run=held.has('ShiftLeft')||held.has('ShiftRight');
- const sp=run?5.4:2.7;
+ const sp=run?15:7.2;
  let f=0,s=0;
  if(held.has('KeyW'))f+=1;if(held.has('KeyS'))f-=1;
  if(held.has('KeyD'))s+=1;if(held.has('KeyA'))s-=1;
@@ -483,9 +518,9 @@ function init(){
  canvas.addEventListener('lostpointercapture',()=>{glance=null;dragLook=null});
  canvas.addEventListener('wheel',e=>{
   e.preventDefault();
-  if(touring)zoom(e.deltaY>0?1.1:1/1.1);
-  else if(mode==='god')camPos.addScaledVector(dirOf(),-(e.deltaY>0?-1:1)*14)
-  else zoom(e.deltaY>0?1.09:1/1.09)
+  if(touring)zoom(e.deltaY<0?1/1.1:1.1);
+  else if(mode==='god')camPos.addScaledVector(dirOf(),e.deltaY<0?16:-16)
+  else zoom(e.deltaY<0?1/1.09:1.09)
  },{passive:false});
  r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;objects.splice(0);cache.clear();fallback(new Error('WebGL context lost'))});
  resize();cancelAnimationFrame(rafLoop);rafLoop=requestAnimationFrame(frame)
@@ -495,6 +530,7 @@ $('scrub').oninput=()=>{pause();t=+$('scrub').value/1000;pos()};
 E('exit',()=>jump(1));E('play',()=>playing?pause():play());E('go',()=>startTour(false));E('garden',()=>startTour(true));E('mode',()=>{lite=!lite;jump(current)});
 E('prev',()=>jump(current-1));E('next',()=>jump(current+1));E('plus',()=>zoom(.77));E('minus',()=>zoom(1/.77));
 E('vmode',()=>setMode(mode==='walk'?'god':'walk'));
+$('wfloor').onchange=(e)=>{if(mode!=='walk')setMode('walk');goFloor(+e.target.value)};
 E('emblemShortcut',()=>jump(36));E('north',()=>jump(26));E('reset',()=>jump(current));E('layers',()=>panel('layers'));E('info',()=>panel('info'));
 E('all',()=>{disabled.clear();document.querySelectorAll('#checks input').forEach(e=>e.checked=true);vis()});
 document.querySelectorAll('.close').forEach(o=>o.onclick=()=>panel());
