@@ -29,10 +29,14 @@ for (const l of lines) {
 }
 
 const spots = [...pos.values()];
-console.log('树位', spots.length, '来源', ref);
+console.log('行道树位', spots.length, '来源', ref);
+
+// 内院「叠石和树丛」的树（tools/garden-trees.mjs 抽出，h 为原树干高度×2 ≈ 原树高）
+const garden = existsSync('build/garden-trees.json') ? JSON.parse(readFileSync('build/garden-trees.json', 'utf8')) : [];
+if (garden.length) console.log('内院树位', garden.length, `高 ${Math.min(...garden.map((g) => g.h)).toFixed(1)}–${Math.max(...garden.map((g) => g.h)).toFixed(1)}m`);
 
 const H = 11.8, CROWN = 2.9;
-const geo = buildTree({H, CROWN, CARDS: Number(process.env.CARDS || 380), leafSize: Number(process.env.LEAF || 0.62)});
+const geo = buildTree({H, CROWN, CARDS: Number(process.env.CARDS || 760), leafSize: Number(process.env.LEAF || 0.58)});
 
 let seed = 11;
 const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -43,6 +47,12 @@ const nodes = spots.map((s) => ({
   scale: 0.82 + 0.34 * rnd(),
   name: '行道树'
 }));
+for (const g of garden) nodes.push({
+  x: +g.x.toFixed(3), y: 0, z: +(-g.y).toFixed(3),
+  yaw: rnd() * Math.PI * 2,
+  scale: Math.min(0.72, Math.max(0.4, (g.h * 2) / H)),
+  name: '内院树'
+});
 
 const bytes = writeGlb(out, geo, nodes);
 console.log(`Trees.glb ${(bytes / 1024 / 1024).toFixed(2)}MB | 单棵 tri=${(geo.bark.I.length + geo.leaves.I.length) / 3} | 实例 ${nodes.length} → 合计 ${((geo.bark.I.length + geo.leaves.I.length) / 3 * nodes.length / 1000).toFixed(0)}k tri`);

@@ -1,4 +1,4 @@
-// 卡片树几何：叶片薄板（闭合盒，绕向一致）+ 带端盖的树干/枝条，贴 Poly Haven 贴图（CC0）。
+﻿// 卡片树几何：叶片薄板（闭合盒，绕向一致）+ 带端盖的树干/枝条，贴 Poly Haven 贴图（CC0）。
 // 既可作为单棵 GLB 导出（预览用），也可由 tools/gen-trees.mjs 用一个共享网格 + N 个节点铺满校园。
 // 用法：node tools/cardtree.mjs [H] [CROWN] [CARDS] [leafSize] [thick]
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
@@ -48,7 +48,7 @@ export function buildTree({H = 11.8, CROWN = 2.9, CARDS = 420, leafSize = 0.62, 
       const mid = (a0 + a1) / 2;
       const n = [u[0] * Math.cos(mid) + w[0] * Math.sin(mid), u[1] * Math.cos(mid) + w[1] * Math.sin(mid), u[2] * Math.cos(mid) + w[2] * Math.sin(mid)];
       quad(arrs, ring(0, r0, a0), ring(0, r0, a1), ring(1, r1, a1), ring(1, r1, a0), n,
-        [[i / seg, 0], [(i + 1) / seg, 0], [(i + 1) / seg, 1], [i / seg, 1]]);
+        [[i / seg * 2, 0], [(i + 1) / seg * 2, 0], [(i + 1) / seg * 2, len * 2.4], [i / seg * 2, len * 2.4]]);
     }
     const capA = [], capB = [];
     for (let i = 0; i < seg; i++) { const a = (i / seg) * Math.PI * 2; capA.push(ring(0, r0, a)); capB.push(ring(1, r1, a)); }
@@ -126,10 +126,10 @@ export function buildTree({H = 11.8, CROWN = 2.9, CARDS = 420, leafSize = 0.62, 
       quad([CP, CN, CU, CI], pt(p0, a0), pt(p0, a1), pt(p1, a1), pt(p1, a0), nr((p0 + p1) / 2, (a0 + a1) / 2));
     }
   };
-  blob([0, cz - rz * 0.08, 0], rr * 0.62);
+  blob([0, cz - rz * 0.08, 0], rr * 0.34);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.5;
-    blob([Math.cos(a) * rr * 0.5, cz + (i % 2 ? 0.3 : -0.28) * rz, Math.sin(a) * rr * 0.5], rr * 0.44);
+    blob([Math.cos(a) * rr * 0.34, cz + (i % 2 ? 0.3 : -0.28) * rz, Math.sin(a) * rr * 0.34], rr * 0.24);
   }
 
   const weld = (P_, N_, U_, I_) => {
@@ -222,7 +222,7 @@ export function writeGlb(path, geo, nodes) {
     materials: [
       {name: 'bark', pbrMetallicRoughness: {baseColorTexture: {index: 0}, metallicFactor: 0, roughnessFactor: 0.9}},
       {name: 'leaves', doubleSided: true, alphaMode: 'MASK', alphaCutoff: 0.42, pbrMetallicRoughness: {baseColorTexture: {index: 1}, metallicFactor: 0, roughnessFactor: 0.85}},
-      {name: 'crown', pbrMetallicRoughness: {baseColorFactor: [0.235, 0.333, 0.196, 1], metallicFactor: 0, roughnessFactor: 0.95}}
+      {name: 'crown', pbrMetallicRoughness: {baseColorFactor: [0.145, 0.204, 0.118, 1], metallicFactor: 0, roughnessFactor: 0.95}}
     ]
   };
   const json = Buffer.from(JSON.stringify(gltf), 'utf8');

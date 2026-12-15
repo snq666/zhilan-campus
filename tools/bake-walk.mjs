@@ -1,0 +1,159 @@
+// 从 models/Campus.glb 烘"可行走栅格"：每个格子记录多层地面高度 + 墙体占位。
+//   node tools/bake-walk.mjs [res=0.5]
+// 输出 src/walk.json：{res,x0,z0,nx,nz,h,b,off}
+//   地面是**多层**的（一层地面、楼板、屋顶各一层），行走时取"脚底上方最近的一层"，所以能进楼、能上楼顶不会瞬移。
+//   h  = Int16 平面数组，每格一段（off[i]..off[i+1]），单位 cm
+//   off= 每格的偏移（Uint32，长度 nx*nz+1）
+//   b  = Uint8 每格 1 表示被墙/立面占据（胶囊半径内有一格为 1 就过不去）
+import {readFileSync, writeFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {GLTFLoader} from '../node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+
+const RES = Number(process.argv[2] || 0.5);
+const glb = readFileSync('models/Campus.glb');
+const gltf = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+gltf.scene.updateMatrixWorld(true);
+
+const meshes = [];
+gltf.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
+
+let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+for (const m of meshes) {
+  const pos = m.geometry.attributes.position, e = m.matrixWorld.elements;
+  const arr = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const wx = e[0] * x + e[4] * y + e[8] * z + e[12];
+    const wy = e[1] * x + e[5] * y + e[9] * z + e[13];
+    const wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+    arr[i * 3] = wx; arr[i * 3 + 1] = wy; arr[i * 3 + 2] = wz;
+    if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+    if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+  }
+  m.userData.wpos = arr;
+  m.userData.widx = m.geometry.index ? m.geometry.index.array : null;
+}
+minX -= 3; maxX += 3; minZ -= 3; maxZ += 3;
+const nx = Math.ceil((maxX - minX) / RES), nz = Math.ceil((maxZ - minZ) / RES);
+const cells = new Array(nx * nz);            // 每格：地面高度列表（米）
+const walls = new Array(nx * nz);            // 每格：竖向遮挡区间 [y0,y1] 列表（米）
+const WALL_R = 0.28;                         // 墙体在平面上按"线"处理，向外扩这么多
+
+const inside = (px, pz, ax, az, bx, bz, cx, cz) => {
+  const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz);
+  const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz);
+  const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+};
+// 点到线段的平面距离
+const segDist = (px, pz, ax, az, bx, bz) => {
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+  let t = L ? ((px - ax) * dx + (pz - az) * dz) / L : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+};
+
+let tris = 0, floorTris = 0, wallTris = 0;
+for (const m of meshes) {
+  const P = m.userData.wpos, I = m.userData.widx;
+  const n = I ? I.length : P.length / 3;
+  for (let t = 0; t < n; t += 3) {
+    const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3;
+    const ax = P[a], ay = P[a + 1], az = P[a + 2];
+    const bx = P[b], by = P[b + 1], bz = P[b + 2];
+    const cx = P[c], cy = P[c + 1], cz = P[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nX = uy * vz - uz * vy, nY = uz * vx - ux * vz, nZ = ux * vy - uy * vx;
+    const len = Math.hypot(nX, nY, nZ);
+    if (len < 1e-7) continue;
+    const ny = nY / len;
+    tris++;
+    const yTop = Math.max(ay, by, cy), yBot = Math.min(ay, by, cy);
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) / RES));
+    const i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx, cx) - minX) / RES));
+    const k0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) / RES));
+    const k1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz, cz) - minZ) / RES));
+    if (ny > 0.5) {                                   // 可站立面
+      floorTris++;
+      const y = Math.round(yTop * 100) / 100;
+      for (let iz = k0; iz <= k1; iz++) {
+        const pz = minZ + (iz + 0.5) * RES;
+        for (let ix = i0; ix <= i1; ix++) {
+          const px = minX + (ix + 0.5) * RES;
+          if (!inside(px, pz, ax, az, bx, bz, cx, cz)) continue;
+          const k = iz * nx + ix;
+          const list = cells[k] || (cells[k] = []);
+          if (!list.some((v) => Math.abs(v - y) < 0.03)) list.push(y);
+        }
+      }
+    } else if (Math.abs(ny) < 0.6 && yTop > 0.3) {   // 墙/立面：按线段外扩，记下竖向区间
+      wallTris++;
+      const w0 = Math.max(0, yBot), w1 = Math.min(70, yTop);
+      const ei0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - WALL_R - minX) / RES));
+      const ei1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx, cx) + WALL_R - minX) / RES));
+      const ek0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - WALL_R - minZ) / RES));
+      const ek1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz, cz) + WALL_R - minZ) / RES));
+      for (let iz = ek0; iz <= ek1; iz++) {
+        const pz = minZ + (iz + 0.5) * RES;
+        for (let ix = ei0; ix <= ei1; ix++) {
+          const px = minX + (ix + 0.5) * RES;
+          if (segDist(px, pz, ax, az, bx, bz) > WALL_R &&
+              segDist(px, pz, bx, bz, cx, cz) > WALL_R &&
+              segDist(px, pz, cx, cz, ax, az) > WALL_R) continue;
+          const k = iz * nx + ix;
+          const list = walls[k] || (walls[k] = []);
+          list.push([w0, w1]);
+        }
+      }
+    }
+  }
+}
+
+// 编码
+const off = new Uint32Array(nx * nz + 1);
+const hs = [];
+for (let i = 0; i < cells.length; i++) {
+  const list = cells[i];
+  if (list) {
+    list.sort((p, q) => p - q);
+    for (const v of list) hs.push(Math.max(-32767, Math.min(32767, Math.round(v * 100))));
+  }
+  off[i + 1] = hs.length;
+}
+const hq = Int16Array.from(hs);
+
+// 墙区间：重叠合并后编码成 (y0,y1) 对
+const woff = new Uint32Array(nx * nz + 1);
+const ws = [];
+let wallCells = 0, wallSpans = 0;
+for (let i = 0; i < walls.length; i++) {
+  const list = walls[i];
+  if (list) {
+    wallCells++;
+    list.sort((a, b) => a[0] - b[0]);
+    let cur = null;
+    for (const [a, b] of list) {
+      if (!cur) { cur = [a, b]; continue; }
+      if (a <= cur[1] + 0.05) { if (b > cur[1]) cur[1] = b; }
+      else { ws.push(cur[0], cur[1]); cur = [a, b]; }
+    }
+    if (cur) ws.push(cur[0], cur[1]);
+    wallSpans = ws.length / 2;
+  }
+  woff[i + 1] = ws.length / 2;
+}
+const wq = Int16Array.from(ws.map((v) => Math.max(-32767, Math.min(32767, Math.round(v * 100)))));
+const gz = (arr) => gzipSync(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), {level: 9}).toString('base64');
+const out = {
+  res: RES, x0: +minX.toFixed(2), z0: +minZ.toFixed(2), nx, nz,
+  h: gz(hq), off: gz(off), w: gz(wq), woff: gz(woff),
+};
+const text = JSON.stringify(out);
+writeFileSync('src/walk.json', text);
+
+let multi = 0, floors = 0;
+for (const c of cells) if (c) { floors += c.length; if (c.length > 1) multi++; }
+console.log(`tris=${tris} floor=${floorTris} wall=${wallTris} grid=${nx}x${nz}`);
+console.log(`地面层数 ${floors}（多层格 ${multi}）墙格 ${wallCells} 墙段 ${wallSpans}`);
+console.log(`walk.json ${(text.length / 1024).toFixed(0)}KB res=${RES}m`);

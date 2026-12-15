@@ -14,11 +14,12 @@ const picOrder=['FourStairs','RearStairs','Campus','Pond','Poet','Yard','North',
 for(const key of picOrder){const a=previewRows.find(r=>r.key===key);if(!a)throw Error('Missing preview: '+key);pics[key]=fs.readFileSync(path.join(source,a.output)).toString('base64');}
 for(const a of previewRows)if(!(a.key in pics))pics[a.key]=fs.readFileSync(path.join(source,a.output)).toString('base64');
 const route=JSON.parse(text('routes.json'));
+const walk=text('walk.json').trim();
 if(route.errors.length)throw Error('Route check failed');
 const lic=fs.readFileSync(path.join(path.dirname(require.resolve('three')),'..','LICENSE'),'utf8');
 let html=text('template.html')
  .replace('__crest__',()=>pics.Emblem).replace('__assets__',()=>JSON.stringify(assets))
- .replace('__routes__',()=>JSON.stringify(route)).replace('__cover__',()=>pics.Block)
+ .replace('__routes__',()=>JSON.stringify(route)).replace('__walk__',()=>walk).replace('__cover__',()=>pics.Block)
  .replace('__pics__',()=>JSON.stringify(pics)).replace('__js__',()=>js)
  .replace('</head>',()=>'<!--'+lic+'--></head>');
 html=html.replace(/\r\n/g,'\n').split('\n').map(line=>line.replace(/[ \t]+$/,'')).join('\n');

@@ -101,3 +101,23 @@ Circuit按三层重新组装并对切开的墙高作处理；Route在它上面�
 ## 边界
 
 公开包不含原始实拍、私人路径或记忆库。Sculta源可直接重导，但没有把依赖实拍描摹的全套Python建模生成器及图片一起发布。四角数量来自现场说明；具体首跑方向、楼距、题字、门数及尺寸仍有估配。严格闭合和抽检通过不等同于一比一实测验收或全场景无穿插。
+## 第一视角 / 上帝视角（v14）
+
+src/viewer.js 不再用 OrbitControls，改成自建控制器：
+
+| 模式 | 进入方式 | 操作 |
+| --- | --- | --- |
+| 第一视角 walk | 点工具栏「第一视角」或按 V | WASD 前后左右、拖动或 点击画面锁定鼠标 环视、Shift 快走、空格 跳、Esc 解除锁定 |
+| 上帝视角 god | 再按 V / 点按钮 | WASD 平移、Q/E 升降、拖动环视、滚轮推进 |
+
+碰撞来自离线烘焙的栅格 src/walk.json（不是运行时 raycast）：
+
+\\\ash
+node tools/bake-walk.mjs     # models/Campus.glb → src/walk.json（约 2 秒，1.8MB）
+node src/pack.cjs            # 把 walk.json 注入页面 __walk__
+\\\
+
+- 栅格 0.5m（710×647），每格存若干"地面高度"+若干竖直"墙体区间"（Int16 厘米），所以能在楼下走、不会被吸到屋顶。
+- 眼高 1.62m、步高 0.46m、半径 0.36m；地面取"脚下最近的可站立面"，墙体与"脚底+0.32 ~ +1.55m"重叠时才阻挡。
+- 改了校园模型（地形/楼梯/加建）**必须重跑 bake-walk**，否则会穿墙或浮空。
+- 调试钩子：控制台 __zl（player / stepWalk(1/60) / groundAt / wallAt / setMode），document.body.dataset 里有 camera/mode/pos/calls/frame。

@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
@@ -76,15 +75,181 @@ const views=[
  ['后部楼内梯',[-21.55,1.78,-4.3],[-21.55,2.1,-9.0],77,'西北角双跑内梯近看，可旋转查看另一处。四角分布依据现场说明，后两梯通向六层，前两梯通向七层；具体方向待更多图证。','RearStairs','RearStairs']
 ];
 const layerNames={entry:'南门、校徽及题字',angles:'办公楼与图书馆',east:'乘云楼',festival:'内院送考牌和红旗',school:'主楼及内院',bridge:'玻璃廊桥和回廊',type:'主楼学期条幅',field:'体育馆与运动区',trees:'树木与灌木',other:'其他建筑与设施',land:'道路与铺地'};
-let renderer,scene,cam,orbit,light,loaded=false,lite=false,current=0,focus='',seq=0,pending=false;
+let renderer,scene,cam,light,loaded=false,lite=false,current=0,focus='',seq=0,pending=false;
 const disabled=new Set,cache=new Map,urls=new Map;
 const status=$('note'),objects=[];
 const sr=document.body.dataset;
+sr.camera='god';sr.lock='0';
 const E=(id,fn)=>$(id).onclick=fn;
 const coords=v=>new T.Vector3(...v);
 const info=()=>views[current];
 const asset=()=>info()[6]||'Campus';
 const showImage=()=>lite||!loaded;
+
+/* ================= 可行走栅格（tools/bake-walk.mjs 预烘） ================= */
+let grid=null;
+function walkGrid(){
+ if(grid||!walk)return grid;
+ const raw=b64=>{const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return gunzipSync(u)};
+ const h=raw(walk.h),o=raw(walk.off),w=raw(walk.w),wo=raw(walk.woff);
+ grid={res:walk.res,x0:walk.x0,z0:walk.z0,nx:walk.nx,nz:walk.nz,
+  h:Int16Array.from(new Int16Array(h.buffer,h.byteOffset,h.byteLength>>1)),
+  off:Uint32Array.from(new Uint32Array(o.buffer,o.byteOffset,o.byteLength>>2)),
+  w:Int16Array.from(new Int16Array(w.buffer,w.byteOffset,w.byteLength>>1)),
+  woff:Uint32Array.from(new Uint32Array(wo.buffer,wo.byteOffset,wo.byteLength>>2))};
+ return grid
+}
+function cellAt(x,z){const g=walkGrid();if(!g)return -1;
+ const ix=Math.floor((x-g.x0)/g.res),iz=Math.floor((z-g.z0)/g.res);
+ return(ix<0||iz<0||ix>=g.nx||iz>=g.nz)?-1:iz*g.nx+ix}
+// 该点"身体区间"内有没有墙体（脚底 feet，身高 1.3m 的碰撞带）
+function wallAt(x,z,feet){
+ const g=walkGrid(),k=cellAt(x,z);
+ if(k<0)return true;
+ const lo=feet+.32,hi=feet+1.55;
+ for(let i=g.woff[k];i<g.woff[k+1];i++){
+  const a=g.w[i*2]/100,b=g.w[i*2+1]/100;
+  if(a<hi&&b>lo)return true
+ }
+ return false
+}
+// 脚底附近最近的一层地面：半径内取"不高于 feet+step"的最高层
+function groundAt(x,z,feet,step){
+ const g=walkGrid();if(!g)return null;const r=.34;let best=null;
+ for(const[dx,dz]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){
+  const k=cellAt(x+dx,z+dz);if(k<0)continue;
+  for(let i=g.off[k];i<g.off[k+1];i++){const y=g.h[i]/100;
+   if(y<=feet+step&&(best===null||y>best))best=y}
+ }
+ return best
+}
+// 从某个高度往下找第一层地面（出生点/切视角用）
+function floorNear(x,z,fromY){
+ const g=walkGrid();if(!g)return null;let best=null;
+ for(let ox=-1.5;ox<=1.5;ox+=.5)for(let oz=-1.5;oz<=1.5;oz+=.5){
+  const k=cellAt(x+ox,z+oz);if(k<0)continue;
+  for(let i=g.off[k];i<g.off[k+1];i++){const y=g.h[i]/100;
+   if(y<=fromY&&(best===null||y>best))best=y}
+  if(best!==null&&Math.hypot(ox,oz)<.6)return best;
+ }
+ return best
+}
+// 在 (x,z) 附近找一个"有地面且不是墙"的落脚点（取最低一层＝地面，不是屋顶）
+function spawnAt(x,z){
+ const g=walkGrid();
+ if(g){
+  for(let r=0;r<70;r+=1.2)for(let a=0;a<20;a++){
+   const px=x+Math.cos((a/20)*6.2832)*r,pz=z+Math.sin((a/20)*6.2832)*r;
+   if(cellAt(px,pz)<0)continue;
+   const y=groundLow(px,pz);
+   if(y===null)continue;
+   if(wallAt(px,pz,y))continue;
+   if(!clearAt(px,pz,y))continue;          // 周围 1.1m 内没有墙，避免卡在栏杆边
+   player.x=px;player.z=pz;player.y=y+0.002;vy=0;grounded=true;return
+  }
+ }
+ player.x=x;player.z=z;player.y=groundLow(x,z)??.13;vy=0;grounded=true
+}
+function clearAt(x,z,y){
+ for(const[dx,dz]of[[1.1,0],[-1.1,0],[0,1.1],[0,-1.1]])if(solidAt(x+dx,z+dz,y))return false;
+ return true
+}
+// 附近"最低的一层地面"（跨房间时取地面层，避免站到屋顶）
+function groundLow(x,z){
+ const g=walkGrid();if(!g)return null;let best=null;
+ for(let ox=-.6;ox<=.6;ox+=.6)for(let oz=-.6;oz<=.6;oz+=.6){
+  const k=cellAt(x+ox,z+oz);if(k<0)continue;
+  for(let i=g.off[k];i<g.off[k+1];i++){const y=g.h[i]/100;
+   if(y>-.5&&y<80&&(best===null||y<best))best=y}
+ }
+ return best
+}
+
+/* ================= 视角控制器：第一视角 / 上帝视角 ================= */
+const held=new Set();
+const EYE=1.62,STEP=.46,RADIUS=.36,GRAV=19;
+let mode='god',yaw=0,pitch=-.25,camPos=new T.Vector3(0,150,220);
+let player={x:0,y:.13,z:0},vy=0,grounded=false,godSpeed=26,dragLook=null;
+const dirOf=()=>new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+function look(dx,dy,k=.0023){yaw-=dx*k;pitch=T.MathUtils.clamp(pitch-dy*k,-1.45,1.45)}
+function applyCam(){
+ if(!cam)return;
+ if(mode==='walk')cam.position.set(player.x,player.y+EYE,player.z);else cam.position.copy(camPos);
+ cam.rotation.set(pitch,yaw,0,'YXZ')
+}
+function setMode(m){
+ mode=m;
+ const walking=m==='walk';
+ document.body.classList.toggle('walk',walking);
+ if(walking){
+  walkGrid();
+  if(cam){const t=coords(info()[2]);spawnAt(t.x,t.z);pitch=0;
+   cam.near=.045;cam.fov=innerWidth<760?88:72;cam.updateProjectionMatrix()}
+ }else{
+  if(cam){camPos.copy(cam.position);cam.near=.1;cam.fov=info()[3];
+   pitch=T.MathUtils.clamp(pitch,-1.15,-.32);cam.updateProjectionMatrix()}
+ }
+ $('vmode').textContent=walking?'第一视角':'上帝视角';
+ $('help').textContent=walking?'WASD 移动　·　Shift 快走　·　空格跳　·　点击画面锁定鼠标　·　V 切上帝视角'
+  :'WASD 平移　·　Q/E 升降　·　拖动环视　·　滚轮推进　·　V 切第一视角';
+ sr.camera=mode;applyCam();render()
+}
+function solidAt(x,z,feet){
+ return [[0,0],[RADIUS,0],[-RADIUS,0],[0,RADIUS],[0,-RADIUS],
+  [RADIUS*.7,RADIUS*.7],[-RADIUS*.7,RADIUS*.7],[RADIUS*.7,-RADIUS*.7],[-RADIUS*.7,-RADIUS*.7]]
+  .some(([a,b])=>wallAt(x+a,z+b,feet))
+}
+function tryMove(dx,dz){
+ for(const[ax,az]of[[dx,0],[0,dz]]){          // 轴分离，撞墙时沿墙滑
+  if(!ax&&!az)continue;
+  const nx=player.x+ax,nz=player.z+az;
+  if(solidAt(nx,nz,player.y))continue;
+  const g=groundAt(nx,nz,player.y+STEP,STEP);
+  if(g===null||g>player.y+STEP)continue;
+  player.x=nx;player.z=nz;
+  if(grounded&&g>player.y)player.y=g
+ }
+}
+function stepWalk(dt){
+ const run=held.has('ShiftLeft')||held.has('ShiftRight');
+ const sp=run?5.4:2.7;
+ let f=0,s=0;
+ if(held.has('KeyW'))f+=1;if(held.has('KeyS'))f-=1;
+ if(held.has('KeyD'))s+=1;if(held.has('KeyA'))s-=1;
+ if(f||s){
+  const l=Math.hypot(f,s);f/=l;s/=l;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  tryMove((f*fx+s*rx)*sp*dt,(f*fz+s*rz)*sp*dt)
+ }
+ if(held.has('Space')&&grounded){vy=5.6;grounded=false}
+ vy-=GRAV*dt;player.y+=vy*dt;
+ const floor=groundAt(player.x,player.z,player.y+STEP,STEP);
+ if(floor!==null&&player.y<=floor+.001){player.y=floor;vy=0;grounded=true}
+ if(player.y<-20){spawnAt(player.x||0,player.z||25)}
+}
+function stepGod(dt){
+ const sp=godSpeed*dt;
+ const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+ let f=0,s=0,u=0;
+ if(held.has('KeyW'))f+=1;if(held.has('KeyS'))f-=1;
+ if(held.has('KeyD'))s+=1;if(held.has('KeyA'))s-=1;
+ if(held.has('KeyE'))u+=1;if(held.has('KeyQ'))u-=1;
+ if(f||s){const l=Math.hypot(f,s);f/=l;s/=l}
+ camPos.x+=(f*fx+s*rx)*sp;camPos.z+=(f*fz+s*rz)*sp;camPos.y+=u*sp;
+ if(camPos.y<1.5)camPos.y=1.5
+}
+let rafLoop=0,lastT=0;
+function frame(now){
+ rafLoop=requestAnimationFrame(frame);
+ const dt=lastT?Math.min(.05,(now-lastT)/1000):0;lastT=now;
+ if(!renderer||lite||!loaded)return;
+ if(!touring){if(dt>0)(mode==='walk'?stepWalk:stepGod)(dt);applyCam()}
+ try{
+  renderer.render(scene,cam);sr.view=current;sr.calls=renderer.info.render.calls;sr.frame=(+sr.frame||0)+1;
+  if(sr.frame%6===0)sr.pos=[player.x,player.y,player.z,cam.position.x,cam.position.y,cam.position.z].map(v=>v.toFixed(2)).join(',');
+  $('north').firstElementChild.style.transform='rotate('+yaw+'rad)'
+ }catch(e){fallback(e)}
+}
 
 function attach(name){
  if(urls.has(name))return urls.get(name);
@@ -169,7 +334,7 @@ function vis(){
 function render(){if(!loaded||lite||pending)return;pending=true;requestAnimationFrame(()=>{
  pending=false;if(lite)return;
  try{renderer.render(scene,cam);sr.view=current;sr.calls=renderer.info.render.calls;sr.frame=(+sr.frame||0)+1;
- $('north').firstElementChild.style.transform='rotate('+orbit.getAzimuthalAngle()+'rad)'}catch(e){fallback(e)}
+ $('north').firstElementChild.style.transform='rotate('+yaw+'rad)'}catch(e){fallback(e)}
 })}
 function resize(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();render()}
 function panel(which=''){
@@ -182,17 +347,22 @@ function photo(){scale=Math.min(7,Math.max(.6,scale));$('photo').style.transform
 function zoom(f){
  if(lite){scale/=f;photo();return}
  if(!loaded)return;
- if(touring){cam.fov=T.MathUtils.clamp(cam.fov*f,33,100);cam.updateProjectionMatrix();render();return}
- cam.position.sub(orbit.target).multiplyScalar(f).add(orbit.target);orbit.update();render()
+ if(mode==='walk'){cam.fov=T.MathUtils.clamp(cam.fov*f,34,100);cam.updateProjectionMatrix();render();return}
+ camPos.addScaledVector(dirOf(),(1-f)*45);render()
 }
 function setupCamera(){
  const v=info(),inside=[5,9,10,11,38,39,49,55,56].includes(current);
- cam.position.fromArray(v[1]);orbit.target.fromArray(v[2]);cam.fov=v[3];cam.near=inside?.028:.1;cam.far=2600;
+ const pos=coords(v[1]),tgt=coords(v[2]),d=tgt.clone().sub(pos),len=d.length();
+ cam.fov=v[3];cam.near=inside?.028:.1;cam.far=2600;
  if(cam.aspect<1.34&&!inside){
-  if([0,1,2,6,7,14,15,16,17,20,22,34,36,37,40,45,46,47,48,50,54,57,58,59,60,61,62,63,64,65,66].includes(current))cam.position.sub(orbit.target).multiplyScalar(1.34/cam.aspect).add(orbit.target);
+  if([0,1,2,6,7,14,15,16,17,20,22,34,36,37,40,45,46,47,48,50,54,57,58,59,60,61,62,63,64,65,66].includes(current))
+   pos.copy(tgt).addScaledVector(d.clone().normalize(),len*1.34/cam.aspect);
   else cam.fov=Math.min(106,2*Math.atan(Math.tan(cam.fov*Math.PI/360)*1.34/cam.aspect)*180/Math.PI)
  }
- cam.updateProjectionMatrix();orbit.minDistance=.1;orbit.maxDistance=2200;orbit.update()
+ yaw=Math.atan2(-d.x,-d.z);pitch=Math.asin(T.MathUtils.clamp(d.y/len,-1,1));
+ camPos.copy(pos);
+ if(mode==='walk'){const t=coords(v[2]);spawnAt(t.x,t.z);pitch=0}else{player.x=pos.x;player.z=pos.z}
+ cam.updateProjectionMatrix();applyCam()
 }
 function fallback(e){
  console.warn('图集模式',e?.message||'');lite=true;loaded=false;sr.fallback='true';jump(current);
@@ -205,7 +375,10 @@ async function jump(i){
  $('photo').alt=v[0]+' · '+v[5];$('photos').hidden=!showImage();$('scene').hidden=lite;
  $('mode').textContent=lite?'三维漫游':'轻量图集';$('garden').textContent=lite?'屈原像':'逛内院';$('go').textContent=lite?'楼道图':'▶ 走一圈';
  $('num').textContent=String(current+1).padStart(2,'0')+' / '+views.length;$('where').textContent=v[0];status.textContent=v[4];
- $('help').textContent=lite?'拖动平移　·　滚轮缩放　·　左右键切换':'拖动旋转　·　滚轮缩放　·　H 隐藏界面';
+ $('help').textContent=lite?'拖动平移　·　滚轮缩放　·　左右键切换'
+  :mode==='walk'?'WASD 移动　·　Shift 快走　·　空格跳　·　点击画面锁定鼠标　·　V 切上帝视角'
+  :'WASD 平移　·　Q/E 升降　·　拖动环视　·　滚轮推进　·　V 切第一视角';
+ $('vmode').textContent=mode==='walk'?'第一视角':'上帝视角';
  document.querySelectorAll('#strip button').forEach((o,j)=>{o.classList.toggle('active',j===current);o.setAttribute('aria-pressed',j===current)});
  $('v'+current).scrollIntoView({block:'nearest',inline:'center'});sr.mode=lite?'images':'3d';sr.selected=current;
  $('download').download=name+'.glb';$('download').href=attach(name).url;
@@ -221,7 +394,11 @@ let glance=null;
 let inGarden=false;let touring=false,playing=false,t=0,prevTime=0,raf=0,route,total;
 function stopTour(){
  glance=null;touring=playing=false;cancelAnimationFrame(raf);$('tour').hidden=true;document.body.classList.remove('tour');sr.tour='off';
- if(orbit){orbit.enabled=true;orbit.enablePan=true}
+ if(!cam)return;
+ // 退出步行：把当前机位交还给视角控制器
+ const d=cam.getWorldDirection(new T.Vector3());
+ yaw=Math.atan2(-d.x,-d.z);pitch=Math.asin(T.MathUtils.clamp(d.y,-1,1));
+ camPos.copy(cam.position)
 }
 function routeForFloor(){
  const floor=+$('floor').value;total=0;route=[];
@@ -244,7 +421,7 @@ function pos(){
   eye.y+=.051*T.MathUtils.smoothstep(dist,total-5.55,total-5.17);
   dir.lerp(new T.Vector3(0,4.48,22).sub(eye).normalize(),approach).normalize()
  }
- cam.position.copy(eye);orbit.target.copy(eye).addScaledVector(dir,1.64);cam.lookAt(orbit.target);
+ cam.position.copy(eye);cam.lookAt(eye.clone().addScaledVector(dir,1.64));
  $('scrub').value=Math.round(t*1000);$('progress').textContent=Math.round(t*100)+'%';
  $('where').textContent=($('floor').selectedIndex+1)+' 层 · '+(eye.z<6.85?'北楼横廊':eye.z>44.39?'南楼走廊':eye.z>38.25?(eye.x<0?'西短廊':'东短廊'):eye.z>29.75?(eye.x<0?'西转角厅':'东转角厅'):(eye.x<0?'西玻璃廊桥':'东玻璃廊桥'));
  if(inGarden)$('where').textContent=dist>total-5.3?'内院 · 屈原像栈桥':eye.z>44.39?'南楼 · 中央门厅':eye.z<6.85?'北座 · 首层横廊':eye.z>=30?'内院 · 池南':eye.x<0?'内院 · 西岸':'内院 · 东岸';
@@ -255,8 +432,8 @@ function tick(now){
  if(prevTime)t=Math.min(1,t+Math.min(.25,(now-prevTime)/1000)*(inGarden?2.45:3.75)/total);
  prevTime=now;pos();if(t>=1){pause();return}raf=requestAnimationFrame(tick)
 }
-function pause(){playing=false;cancelAnimationFrame(raf);orbit.enabled=false;orbit.enablePan=false;$('play').textContent=t>=1?'重走':'继续';sr.tour='paused'}
-function play(){glance=null;if(t>=1)t=0;prevTime=0;playing=true;orbit.enabled=false;$('play').textContent='暂停';sr.tour='playing';raf=requestAnimationFrame(tick)}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=t>=1?'重走':'继续';sr.tour='paused'}
+function play(){glance=null;if(t>=1)t=0;prevTime=0;playing=true;$('play').textContent='暂停';sr.tour='playing';raf=requestAnimationFrame(tick)}
 async function startTour(yard=false){
  if(lite)return jump(yard?12:6);
  if(yard)$('floor').value='6';else if($('floor').value==='6')$('floor').value='2';
@@ -270,34 +447,53 @@ async function startTour(yard=false){
 function init(){
  const r=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'default'});renderer=r;
  r.setClearColor(0,0);$('scene').replaceChildren(r.domElement);
- scene=new T.Scene;cam=new T.PerspectiveCamera(45,1,.08,2600);orbit=new OrbitControls(cam,r.domElement);
- orbit.addEventListener('change',()=>{if(!touring && [48,50].includes(current)){cam.near=Math.min(10,Math.max(.1,(cam.position.distanceTo(orbit.target)-42)/12));cam.updateProjectionMatrix()}render()});
+ scene=new T.Scene;cam=new T.PerspectiveCamera(45,1,.08,2600);
  const sky=new T.HemisphereLight(0xf9fbff,0xc4c1ba,1.86);
  light=new T.DirectionalLight(0xfffbf4,2.68);light.position.set(-133,222,140);scene.add(sky,light);
  const canvas=r.domElement;
- canvas.addEventListener('pointerdown',e=>{
-  panel();if(!touring)return;
-  if(playing)pause();
-  canvas.setPointerCapture(e.pointerId);
-  const ang=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ');
-  glance={id:e.pointerId,x:e.clientX,y:e.clientY,pitch:ang.x,yaw:ang.y}
- },{capture:true});
- canvas.addEventListener('pointermove',e=>{
-  if(!touring||!glance||playing||glance.id!==e.pointerId)return;
-  const k=cam.fov*.0174533/Math.max(innerHeight,320);
-  cam.rotation.set(T.MathUtils.clamp(glance.pitch+(e.clientY-glance.y)*k,-1.49,1.49),glance.yaw+(e.clientX-glance.x)*k,0,'YXZ');
-  orbit.target.copy(cam.position).addScaledVector(cam.getWorldDirection(new T.Vector3()),1.64);
-  render()
+ canvas.addEventListener('click',()=>{
+  panel();
+  if(touring)return;
+  if(mode==='walk'&&document.pointerLockElement!==canvas)canvas.requestPointerLock()
  });
- canvas.addEventListener('lostpointercapture',()=>{glance=null});
- canvas.addEventListener('wheel',e=>{if(touring){e.preventDefault();zoom(e.deltaY>0?1.1:1/1.1)}},{passive:false});
+ document.addEventListener('pointerlockchange',()=>{
+  const on=document.pointerLockElement===canvas;
+  document.body.classList.toggle('lock',on);sr.lock=on?'1':'0'
+ });
+ canvas.addEventListener('mousemove',e=>{
+  if(touring&&glance){                      // 步行慢放时拖动环顾
+   const k=cam.fov*.0174533/Math.max(innerHeight,320);
+   yaw-=(e.clientX-glance.x)*k*-1;pitch=T.MathUtils.clamp(pitch-((e.clientY-glance.y)*k),-1.45,1.45);
+   glance.x=e.clientX;glance.y=e.clientY;return
+  }
+  if(document.pointerLockElement===canvas&&mode==='walk')look(e.movementX,e.movementY)
+ });
+ canvas.addEventListener('pointerdown',e=>{
+  panel();
+  if(touring){if(playing)pause();canvas.setPointerCapture(e.pointerId);glance={id:e.pointerId,x:e.clientX,y:e.clientY};return}
+  if(mode==='god'){dragLook={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(dragLook&&e.pointerId===dragLook.id&&mode==='god'){
+   look(e.clientX-dragLook.x,e.clientY-dragLook.y);dragLook.x=e.clientX;dragLook.y=e.clientY
+  }
+ });
+ canvas.addEventListener('pointerup',()=>{dragLook=null});
+ canvas.addEventListener('lostpointercapture',()=>{glance=null;dragLook=null});
+ canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(touring)zoom(e.deltaY>0?1.1:1/1.1);
+  else if(mode==='god')camPos.addScaledVector(dirOf(),-(e.deltaY>0?-1:1)*14)
+  else zoom(e.deltaY>0?1.09:1/1.09)
+ },{passive:false});
  r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;objects.splice(0);cache.clear();fallback(new Error('WebGL context lost'))});
- resize()
+ resize();cancelAnimationFrame(rafLoop);rafLoop=requestAnimationFrame(frame)
 }
 $('floor').onchange=()=>{if(inGarden!==($('floor').value==='6'))t=0;routeForFloor();pos()};
 $('scrub').oninput=()=>{pause();t=+$('scrub').value/1000;pos()};
 E('exit',()=>jump(1));E('play',()=>playing?pause():play());E('go',()=>startTour(false));E('garden',()=>startTour(true));E('mode',()=>{lite=!lite;jump(current)});
 E('prev',()=>jump(current-1));E('next',()=>jump(current+1));E('plus',()=>zoom(.77));E('minus',()=>zoom(1/.77));
+E('vmode',()=>setMode(mode==='walk'?'god':'walk'));
 E('emblemShortcut',()=>jump(36));E('north',()=>jump(26));E('reset',()=>jump(current));E('layers',()=>panel('layers'));E('info',()=>panel('info'));
 E('all',()=>{disabled.clear();document.querySelectorAll('#checks input').forEach(e=>e.checked=true);vis()});
 document.querySelectorAll('.close').forEach(o=>o.onclick=()=>panel());
@@ -311,9 +507,21 @@ $('photos').onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1]
 $('photos').onpointerup=$('photos').onpointercancel=()=>drag=null;
 addEventListener('resize',resize);addEventListener('keydown',e=>{
  if(e.key==='Escape'){panel();document.body.classList.remove('quiet');if(touring)jump(1);return}
- if(['INPUT','SELECT'].includes(e.target.tagName))return;
+ if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+ if(e.code==='Space')e.preventDefault();
+ if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','Space'].includes(e.code)){
+  held.add(e.code);if(e.code==='ShiftRight')held.add('ShiftLeft');return
+ }
+ if(e.code==='KeyV'&&!e.repeat){setMode(mode==='walk'?'god':'walk');return}
+ if(e.code==='KeyF'&&!e.repeat&&mode==='walk'){document.pointerLockElement?document.exitPointerLock():document.querySelector('#scene canvas')?.requestPointerLock();return}
  if(e.key==='0')jump(0);if(e.key==='ArrowRight')jump(current+1);if(e.key==='ArrowLeft')jump(current-1);if(e.code==='KeyH')document.body.classList.toggle('quiet')
 });
+addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='ShiftRight')held.delete('ShiftLeft')});
+addEventListener('blur',()=>held.clear());
+// 调试钩子（自动化测试用）
+window.__zl={get mode(){return mode},get player(){return player},held,spawnAt,groundAt,wallAt,cellAt,solidAt,get grid(){return walkGrid()},stepWalk,stepGod,applyCam,
+ get yaw(){return yaw},set yaw(v){yaw=v},get pitch(){return pitch},set pitch(v){pitch=v},
+ get scene(){return scene}};
 function openView(){
  const links={'#frontwest':45,'#fronteast':46,'#rear':47,'#links':48,'#inside':49,'#aerial':50,'#plaza':51,'#officeplan':52,'#libraryplan':53,'#culture':54,'#artwall':55,'#passage':56,'#corner':57,'#seats':58,'#cywing':59,'#canteen':60,'#dormroof':61,'#courtwing':62,'#smallwing':63,'#dorms':64,'#glass':65,'#doors':66,'#stairs':67,'#rearstairs':68};
  if(location.hash in links){jump(links[location.hash]);return}
