@@ -58,22 +58,23 @@ npm run build
 
 ## 街景道具（树 / 路灯 / 坐凳）
 
-`tools/build-street.mjs` 改写 `src/Campus.sculta` 里的场地道具，其余部分不动：
+行道树**不在** `Campus.sculta` 里，而是页面侧的独立资产 `models/Trees.glb`（一棵卡片树的网格 + 442 个节点，viewer 端按"同几何同材质"自动并成 2 个 `InstancedMesh`，只占 2 次 draw call）。原因：Sculta 的 CSG 只接受闭合流形实体，叶片卡片会被判 `non-manifold result`，无法进 `Campus.sculta`。
 
 ```sh
-node tools/build-street.mjs          # 生成并写入 src/Campus.sculta（备份到 build/Campus.sculta.bak）
-cd src && node export.mjs Campus model && cd ..   # 重导 src/Campus.glb
+node tools/gen-trees.mjs             # 从 d0e3589 的 Campus.sculta 抽 442 个树位 → models/Trees.glb
+node tools/build-street.mjs --no-trees   # 只补路灯 + 坐凳（备份 build/Campus.sculta.bak）
+cd src && node export.mjs Campus model && cd ..
 cp src/Campus.glb models/Campus.glb
-node src/render-previews.mjs Campus  # 更新 iso 预览图
-node src/pack.cjs                    # 重新组装 index.html
+node src/pack.cjs                    # 重新组装 index.html（资产清单已含 Trees）
 ```
 
-- 行道树：原场景是 2141 条实例（443 棵，锥 + 球）。改成 4 个 CSG 并集变体 `streettree0..3`（每个约 34 m³、单网格），再用 `inst()` 复用；变体按坐标哈希分配。
-- 路灯：现场本来没有路灯。脚本从 `31 场地/道路与铺装` 里读沥青矩形（颜色 `m64696c`），沿每条路的两条长边每 24m 站一盏，落在人行道内（沥青外 0.6m），遇树 1.8m 内跳过。
-- 坐凳：同样读人行道矩形（`mcbc0ad`），在内侧 1.5m 处放，椅面朝步道，按朝向分成 4 个变体复用。
-- 组名保持 viewer 的图层正则可识别：`32 场地/行道树`→trees，`31 场地/路灯`、`31 场地/坐凳`→land（`/场地|市政/`）。改名会让图层开关失效。
-- 近景核对：`node tools/serve.mjs` 后打开 `tools/probe.html?x=-64.1&y=-6&h=1.7&d=26&a=90&fov=56`（`x,y` 为 Sculta 平面坐标，`h` 机位高、`d` 距离、`a` 方位角）。
-- 注意：改了 `Campus` 之后 `npm run check:rebuild` 不再逐字节相等（这是预期的），其余 45 个模型仍应通过。
+- 卡片树：`tools/cardtree.mjs` 导出 `buildTree({H,CROWN,CARDS,leafSize,THICK})` 与 `writeGlb()`；几何 = 树干 + 5 根主枝（`bark` 材质，Poly Haven 树皮贴图）+ 420 张叶片薄板（`leaves`，MASK alpha，cutoff .42）+ 冠内 7 颗低模绿团（`crown`，纯色，保证缩到 0.5m/px 时远看仍有体量）。单棵 3486 tri。
+- 贴图来源（CC0，Poly Haven）：叶片 `build/samples/alpha/leaves_diff.png`、树皮 `build/samples/island_tree_02/textures/island_tree_02_diff_1k.jpg`，随 GLB 内嵌，页面不额外请求。
+- viewer 侧：`read()` 里"带 `material.map` 的网格"走独立分支（保留 uv、克隆材质、`frustumCulled=false`），不带贴图的走原来的按图层烘焙；`Campus` 载入时把 `Trees` 一起 parse 进同一 root，节点名含 `行道树` 即落 `trees` 图层。
+- 路灯 60 盏 + 坐凳 16 张仍在 `Campus.sculta`，由 `tools/build-street.mjs` 生成：路灯从 `31 场地/道路与铺装` 读沥青矩形（`m64696c`），沿两条长边每 24m 一盏、落在人行道内（沥青外 0.6m），遇树 1.8m 内跳过；坐凳读人行道矩形（`mcbc0ad`），在内侧 1.5m 处放，按朝向分 4 个变体。
+- 组名保持 viewer 图层正则可识别：`32 场地/行道树`→trees，`31 场地/路灯`、`31 场地/坐凳`→land（`/场地|市政/`）。改名会让图层开关失效。
+- 近景核对：`node tools/serve.mjs` 后打开 `tools/probe.html?x=-64.1&y=-6&h=1.7&d=26&a=90&fov=56`（`x,y` 为 Sculta 平面坐标，`h` 机位高、`d` 距离、`a` 方位角）；排错用 `node tools/cdp-log.mjs <url> [等待ms] [端口] <截图>`。
+- 注意：改了 `Campus` 之后 `npm run check:rebuild` 不再逐字节相等（这是预期的），其余 45 个模型仍应通过；`src/render-previews.mjs` 出的 `Campus.png` 是 Sculta 渲染，**不含** Trees.glb 的树（降级图集里没有新树属正常）。
 
 ## 原始筛选规则
 

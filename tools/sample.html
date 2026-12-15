@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>sample</title>
+<style>
+  html,body{margin:0;height:100%;background:#eef0ee;overflow:hidden}
+  #c{display:block}
+  #tag{position:fixed;left:16px;top:14px;font:12px/1.5 ui-monospace,Consolas,monospace;color:#7a7f7a;letter-spacing:.16em}
+  #meta{position:fixed;left:16px;bottom:14px;font:12px/1.6 ui-monospace,Consolas,monospace;color:#8b908b}
+</style>
+<canvas id="c"></canvas>
+<div id="tag">ISO</div>
+<div id="meta"></div>
+<script type="importmap">
+{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}
+</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const raw = q.get('glb');                      // ?glb=build/samples/conifer.glb → 直接加载自有 GLB
+const id = raw ? raw.split('/').pop().replace(/\.glb$/, '') : q.get('id') || 'street_lamp_02';
+const res = q.get('res') || '2k';
+const yaw = +(q.get('yaw') || 38);
+const zoom = +(q.get('dist') || 1.85);        // 机位距离 = 包围盒最大边 × zoom，看远景可给 4–6
+const size = Math.min(innerWidth, innerHeight);
+
+const renderer = new T.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, alpha: false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+const scene = new T.Scene();
+scene.background = new T.Color(0xeef0ee);
+const cam = new T.PerspectiveCamera(34, innerWidth / innerHeight, 0.05, 500);
+
+const hemi = new T.HemisphereLight(0xffffff, 0xb9b7ae, 1.5);
+scene.add(hemi);
+const sun = new T.DirectionalLight(0xfff6e8, 2.6);
+sun.position.set(-6, 12, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const s = 12;
+Object.assign(sun.shadow.camera, {left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 60});
+scene.add(sun);
+
+const ground = new T.Mesh(new T.CircleGeometry(1, 64), new T.MeshStandardMaterial({color: 0xdfe2dc, roughness: 1}));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const loader = new GLTFLoader();
+const url = raw ? `/${raw.replace(/^\/+/, '')}` : `/build/samples/${id}/${id}_${res}.gltf`;
+const gltf = await loader.loadAsync(url);
+const root = gltf.scene;
+scene.add(root);
+
+const box = new T.Box3().setFromObject(root);
+const size3 = box.getSize(new T.Vector3());
+const center = box.getCenter(new T.Vector3());
+const radius = Math.max(size3.x, size3.y, size3.z);
+ground.scale.setScalar(radius * 3);
+ground.position.y = box.min.y - 0.001;
+
+const dist = radius * zoom;
+const az = (yaw * Math.PI) / 180;
+cam.position.set(center.x + Math.cos(az) * dist, center.y + radius * 0.85, center.z + Math.sin(az) * dist);
+cam.lookAt(center.x, box.min.y + size3.y * 0.45, center.z);
+
+sun.target.position.copy(center);
+sun.position.set(center.x - radius, center.y + radius * 2.2, center.z + radius * 1.4);
+sun.shadow.camera.updateProjectionMatrix();
+
+let tris = 0, mats = new Set();
+root.traverse((o) => {
+  if (o.isMesh) {
+    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m.uuid));
+  }
+});
+document.getElementById('meta').textContent =
+  `${id} · ${(tris / 1000).toFixed(0)}k tris · ${mats.size} mat · ${size3.x.toFixed(2)}×${size3.z.toFixed(2)}×${size3.y.toFixed(2)} m`;
+
+renderer.render(scene, cam);
+document.body.dataset.ready = '1';
+</script>

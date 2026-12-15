@@ -172,11 +172,13 @@ const lamps = lampSpots(trees);
 const parts = lampParts();
 const out = [];
 
-treeVars.forEach((v, i) => out.push(`streettree${i} = ${v}`));
-buckets.forEach((b, i) => {
-  if (!b.length) return;
-  out.push(`inst(streettree${i},at=[${b.map((t) => `(${t.x},${t.y},0)`).join(',')}],group=${TREE_GROUP},name="tree${i}")`);
-});
+if (!process.argv.includes('--no-trees')) {
+  treeVars.forEach((v, i) => out.push(`streettree${i} = ${v}`));
+  buckets.forEach((b, i) => {
+    if (!b.length) return;
+    out.push(`inst(streettree${i},at=[${b.map((t) => `(${t.x},${t.y},0)`).join(',')}],group=${TREE_GROUP},name="tree${i}")`);
+  });
+}
 if (lamps.length) {
   parts.forEach(([code, off], i) => {
     out.push(`inst(${code},at=[${lamps.map((p) => `(${(p.x + off[0]).toFixed(3)},${(p.y + off[1]).toFixed(3)},${off[2]})`).join(',')}],group=${LAMP_GROUP},name="lamp${i}")`);

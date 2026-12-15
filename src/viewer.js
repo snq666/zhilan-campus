@@ -101,13 +101,19 @@ function layer(m){
 // 透明材质仍走 InstancedMesh，避免烘焙丢 opacity。
 async function read(name){
  if(!cache.has(name))cache.set(name,(async()=>{
-  const g=(await new GLTFLoader().parseAsync(await attach(name).blob.arrayBuffer(),'')).scene;
+  const open=async n=>(await new GLTFLoader().parseAsync(await attach(n).blob.arrayBuffer(),'')).scene;
+  const g=await open(name);
+  if(name==='Campus'&&assets.Trees)g.add(await open('Trees'));   // 卡片树是独立资产，并进本部根节点，图层仍按节点名判定
   g.updateMatrixWorld(true);
-  const buckets=new Map,seen=new Map;
+  const buckets=new Map,seen=new Map,texb=new Map;
   g.traverse(m=>{
    if(!m.isMesh)return;
    const l=layer(m);seen.set(l,(seen.get(l)||0)+1);
-   if(Array.isArray(m.material)||m.material.transparent)return;   // 透明件/多材质留旧路径
+   if(Array.isArray(m.material))return;
+   if(m.material.map){                                            // 带贴图的（树皮/叶片）保留 uv，不能烘焙进顶点色
+    const k=l+'|t'+m.material.uuid;if(!texb.has(k))texb.set(k,{l,list:[]});texb.get(k).list.push(m);return
+   }
+   if(m.material.transparent)return;   // 透明件/多材质留旧路径
    const k=l+(m.material.emissive&&m.material.emissive.getHex()?'|e':'');
    if(!buckets.has(k))buckets.set(k,{l,geos:[],emissive:!!(m.material.emissive&&m.material.emissive.getHex())});
    buckets.get(k).geos.push(m)
@@ -131,6 +137,14 @@ async function read(name){
    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:0});
    if(emissive){mat.emissive=new T.Color(1,.92,.7);mat.emissiveIntensity=.5}
    const mesh=new T.Mesh(merged,mat);mesh.userData.l=l;root.add(mesh)
+  }
+  for(const {l,list} of texb.values()){
+   const mat=list[0].material.clone();
+   mat.side=T.DoubleSide;mat.roughness=.86;mat.metalness=0;
+   const b=new T.InstancedMesh(list[0].geometry,mat,list.length);
+   b.frustumCulled=false;                       // 单棵包围球盖不住全场，关掉视锥剔除
+   list.forEach((o,i)=>b.setMatrixAt(i,o.matrixWorld));
+   b.userData.l=l;root.add(b)
   }
   const groups=new Map;
   g.traverse(m=>{if(!m.isMesh||!m.material.transparent)return;const key=layer(m)+m.geometry.uuid+m.material.uuid;

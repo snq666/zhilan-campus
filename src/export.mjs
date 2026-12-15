@@ -1,6 +1,8 @@
 import {loadSculta} from 'sculta-3d';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync,writeFileSync} from 'node:fs';
 const engine=await loadSculta(), s=engine.createSession();
+// load("assets/x.glb") 在 WASM 侧没有文件系统，必须先把二进制登记进会话
+if(existsSync('assets'))for(const f of readdirSync('assets'))if(/\.(glb|obj|stl)$/i.test(f))s.insertAsset('assets/'+f,readFileSync('assets/'+f));
 const [file,mode,preview,size,view]=process.argv.slice(2),src=readFileSync(file+'.sculta','utf8').trim().split(/\r?\n/);
 let obs;const chunks=[];
 for(let i=0;i<src.length;i+=2450){
