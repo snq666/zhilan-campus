@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 const $=id=>document.getElementById(id);
 const views=[
@@ -96,21 +97,49 @@ function layer(m){
  let path='';for(let p=m;p;p=p.parent)path=(p.userData?.name||p.name)+'/'+path;
  return /南门/.test(path)?'entry':/办公楼|图书馆/.test(path)?'angles':/乘云楼/.test(path)?'east':/送考布置/.test(path)?'festival':/实拍学期条幅/.test(path)?'type':/玻璃廊桥|回廊/.test(path)?'bridge':/本部|主楼|转角楼|北座|西配楼|东配楼/.test(path)?'school':/行道树|花池/.test(path)?'trees':/看台|田径场|体育馆|球区|乒乓/.test(path)?'field':/场地|市政/.test(path)?'land':'other'
 }
-// Retain Sculta mesh data. Repeated draws use the transforms from the exported nodes.
+// Retain Sculta mesh data. 每个图层烘成一块（顶点色代替材质色），把上千次 draw call 压到十几次；
+// 透明材质仍走 InstancedMesh，避免烘焙丢 opacity。
 async function read(name){
  if(!cache.has(name))cache.set(name,(async()=>{
   const g=(await new GLTFLoader().parseAsync(await attach(name).blob.arrayBuffer(),'')).scene;
-  const groups=new Map;g.updateMatrixWorld(true);
-  g.traverse(m=>{if(!m.isMesh)return;const l=layer(m),key=l+m.geometry.uuid+m.material.uuid;
-   if(!groups.has(key))groups.set(key,{l,list:[]});groups.get(key).list.push(m)});
-  const root=new T.Group;
+  g.updateMatrixWorld(true);
+  const buckets=new Map,seen=new Map;
+  g.traverse(m=>{
+   if(!m.isMesh)return;
+   const l=layer(m);seen.set(l,(seen.get(l)||0)+1);
+   if(Array.isArray(m.material)||m.material.transparent)return;   // 透明件/多材质留旧路径
+   const k=l+(m.material.emissive&&m.material.emissive.getHex()?'|e':'');
+   if(!buckets.has(k))buckets.set(k,{l,geos:[],emissive:!!(m.material.emissive&&m.material.emissive.getHex())});
+   buckets.get(k).geos.push(m)
+  });
+  const root=new T.Group,color=new T.Color;
+  for(const {l,geos,emissive} of buckets.values()){
+   const indexed=geos.every(m=>m.geometry.index),parts=[];
+   for(const m of geos){
+    const geo=indexed?m.geometry.clone():m.geometry.toNonIndexed();
+    geo.applyMatrix4(m.matrixWorld);
+    for(const a of Object.keys(geo.attributes))if(a!=='position'&&a!=='normal')geo.deleteAttribute(a);
+    color.set(m.material.color||0xffffff);
+    const n=geo.attributes.position.count,arr=new Float32Array(n*3);
+    for(let i=0;i<n;i++){arr[i*3]=color.r;arr[i*3+1]=color.g;arr[i*3+2]=color.b}
+    geo.setAttribute('color',new T.BufferAttribute(arr,3));parts.push(geo)
+   }
+   const merged=parts.length>1?mergeGeometries(parts,false):parts[0];
+   if(!merged){parts.forEach(p=>p.dispose());continue}
+   parts.forEach(p=>{if(p!==merged)p.dispose()});
+   merged.computeBoundingSphere();
+   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:0});
+   if(emissive){mat.emissive=new T.Color(1,.92,.7);mat.emissiveIntensity=.5}
+   const mesh=new T.Mesh(merged,mat);mesh.userData.l=l;root.add(mesh)
+  }
+  const groups=new Map;
+  g.traverse(m=>{if(!m.isMesh||!m.material.transparent)return;const key=layer(m)+m.geometry.uuid+m.material.uuid;
+   if(!groups.has(key))groups.set(key,{l:layer(m),list:[]});groups.get(key).list.push(m)});
   for(const {l,list} of groups.values()){
    const m=list[0],b=new T.InstancedMesh(m.geometry,m.material,list.length);
    list.forEach((o,i)=>b.setMatrixAt(i,o.matrixWorld));b.userData.l=l;root.add(b)
   }
-  if(name==='Campus'||name==='Block'){
-   sr.festival=String(root.children.filter(o=>o.userData.l==='festival').reduce((n,o)=>n+o.count,0))
-  }
+  if(name==='Campus'||name==='Block')sr.festival=String(seen.get('festival')||0);
   scene.add(root);root.visible=false;sr['loaded'+name]=String(root.children.length);
   objects.push([name,root]);return root
  })());

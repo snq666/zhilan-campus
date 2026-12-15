@@ -110,9 +110,9 @@ function variant(idx) {
   const rest = L.slice(1);
   const co = LEAF_RGB[LEAF[idx % LEAF.length]];
   // 主体球 + 逐个 add() 并集（每个球各自 scale/move），最终是一块网格，可被 inst 复用
-  let s = `sphere(${base[0]},segs=12) | scale(1,1,${base[4]}) | move(${base[2]},${base[3]},${base[1]})`;
+  let s = `sphere(${base[0]},segs=8) | scale(1,1,${base[4]}) | move(${base[2]},${base[3]},${base[1]})`;
   for (const p of rest) {
-    s += ` | add(sphere(${p[0]},segs=10) | scale(1,1,${p[4]}) | move(${p[2]},${p[3]},${p[1]}))`;
+    s += ` | add(sphere(${p[0]},segs=7) | scale(1,1,${p[4]}) | move(${p[2]},${p[3]},${p[1]}))`;
   }
   s += ` | mat("${LEAF[idx % LEAF.length]}",color=${co},roughness=.78) | group(${TREE_GROUP})`;
   return s;
