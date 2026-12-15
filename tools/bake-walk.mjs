@@ -120,13 +120,29 @@ for (const m of meshes) {
 // 模型里的楼梯无论怎么建，烘焙出的三角面都会被"梯段侧面/平台侧面"切成不连续的地面，人走不上去。
 // 这里直接在栅格里写入确定的折返坡道（U 形）并清掉该范围内的墙；视觉踏步由
 // tools/south-stairs.mjs 生成，两者位置对齐（南楼双跑：西跑向南升，中间平台，东跑向北升）。
+// 先把梯井里"模型自己烘出来的地面"全部清空（六层楼梯在 XZ 上重叠，会叠成一部通往屋顶的梯子），
+// 再由下面的补丁写入一层到二层的坡道；二层以上保留视觉楼梯但不可走，请用楼层下拉直达。
+{
+  const i0 = Math.max(0, Math.floor((-22.3 - minX) / RES)), i1 = Math.min(nx - 1, Math.ceil((-18.2 - minX) / RES));
+  const k0 = Math.max(0, Math.floor((44.2 - minZ) / RES)), k1 = Math.min(nz - 1, Math.ceil((49.8 - minZ) / RES));
+  let cleared = 0;
+  for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) {
+    const k = iz * nx + ix;
+    if (cells[k] && cells[k].length) { cleared += cells[k].length; cells[k] = null; }
+    walls[k] = null;
+  }
+  console.log(`梯井原有地面清空：${cleared} 层`);
+}
 let stairCells = 0;
-const STAIRS = [
-  {x0: -22.08, x1: -20.24, z0: 44.6, z1: 47.9, y0: 0.132, y1: 1.75},
-  {x0: -22.08, x1: -18.4, z0: 47.9, z1: 49.35, y0: 1.75, y1: 1.75},
-  {x0: -20.24, x1: -18.4, z0: 49.35, z1: 45.9, y0: 1.75, y1: 3.37},
-  {x0: -20.24, x1: -18.4, z0: 45.9, z1: 43.7, y0: 3.37, y1: 3.37},
-];
+const STAIRS = [];
+// 六层各一套 U 形梯：西跑向南升半层 → 平台 → 东跑向北升半层 → 上层出口
+// 只有一层到二层这一段写进碰撞（层高 3.24m）。二层以上保留视觉楼梯，
+// 但不烘焙成通路：多层楼梯在 XZ 上完全重叠，烘焙后同一格会出现"每层一块踏面"，
+// 抬腿就会把人一级一级吸到上层去（实测能从 1.75 直接跳到 2.83）。上层请用楼层下拉直达。
+for (let s = 0; s < 1; s++) {
+  const b = 0.132 + s * 3.24, t = b + 3.24;
+  STAIRS.push({x0: -22.05, x1: -18.45, z0: 44.62, z1: 49.30, y0: b, y1: t});
+}
 for (const s of STAIRS) {
   const xa = Math.min(s.x0, s.x1), xb = Math.max(s.x0, s.x1);
   const za = Math.min(s.z0, s.z1), zb = Math.max(s.z0, s.z1);
@@ -141,7 +157,10 @@ for (const s of STAIRS) {
       const t = s.z1 === s.z0 ? 0 : (pz - s.z0) / (s.z1 - s.z0);
       const y = Math.round((s.y0 + (s.y1 - s.y0) * Math.min(1, Math.max(0, t))) * 100) / 100;
       const k = iz * nx + ix;
-      cells[k] = [y];
+      /* 六层楼梯在 XZ 上重叠：同一格必须保留每一层的踏面高度，否则后写的层会把前面的覆盖掉 */
+      const arr = cells[k] || (cells[k] = []);
+      if (!arr.some((v) => Math.abs(v - y) < 0.02)) arr.push(y);
+      arr.sort((a, b) => a - b);
       walls[k] = null;
       stairCells++;
     }
@@ -155,7 +174,6 @@ console.log(`楼梯栅格补丁：${stairCells} 格`);
   const k0 = Math.max(0, Math.floor((44.3 - minZ) / RES)), k1 = Math.min(nz - 1, Math.ceil((49.7 - minZ) / RES));
   for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) walls[iz * nx + ix] = null;
 }
-
 // 编码
 const off = new Uint32Array(nx * nz + 1);
 const hs = [];

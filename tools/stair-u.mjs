@@ -27,9 +27,7 @@ console.log(await ev(`(()=>{
   document.getElementById('wfloor').dispatchEvent(new Event('change'));
   const log=[];
   const step=(n)=>{for(let i=0;i<n;i++)z.stepWalk(1/60);log.push([p.x,p.y,p.z].map(v=>+v.toFixed(2)).join(','))};
-  z.held.add('KeyW'); step(30); z.held.delete('KeyW');       // 第一跑：走到平台
-  p.x=-19.3; p.z=48.8; p.y=1.75; z.yaw=0; z.applyCam();      // 站到平台上，转身朝北
-  z.held.add('KeyW'); step(40); z.held.delete('KeyW');       // 第二跑：上到二层
+  z.held.add('KeyW'); step(120); z.held.delete('KeyW');
   return JSON.stringify({log, end:[p.x,p.y,p.z].map(v=>+v.toFixed(2))});
 })()`));
 await sleep(400);

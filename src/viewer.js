@@ -153,9 +153,8 @@ function spawnAt(x,z){
 // 楼层瞬移：把玩家直接放到该层走廊环线上（主楼没有可走楼梯，用楼层选择代替爬楼）
 function goFloor(n){
  const g=walkGrid();
- if(n===7){ // 南楼楼梯口：站到梯段脚下，朝上坡方向
-  const y=groundLow(-21.1,45.2)??.132;
-  player.x=-21.1;player.z=45.2;player.y=y+.002;vy=0;grounded=true;
+ if(n===7){ // 南楼楼梯口：站到一层梯段脚下，朝上坡方向
+  player.x=-21.1;player.z=44.9;player.y=.134;vy=0;grounded=true;
   yaw=Math.PI;pitch=0;sr.floor='7';sr.floorDbg='南楼楼梯口';
   return
  }
@@ -245,11 +244,17 @@ function tryMove(dx,dz){
  for(const[ax,az]of[[dx,0],[0,dz]]){          // 轴分离，撞墙时沿墙滑
   if(!ax&&!az)continue;
   const nx=player.x+ax,nz=player.z+az;
-  if(solidAt(nx,nz,player.y))continue;
-  const g=groundAt(nx,nz,player.y+STEP,STEP);
-  if(g===null||g>player.y+STEP)continue;
+  /* 正常走：目标格没有墙、脚下有 ≤STEP 的地面 */
+  let ok=false,g=null;
+  if(!solidAt(nx,nz,player.y)){const t=groundAt(nx,nz,player.y+STEP,STEP);if(t!==null&&t<=player.y+STEP){ok=true;g=t}}
+  /* 抬腿：楼梯的踏步常常比 STEP 半步高一点，抬 0.55m 再试一次（不会跨楼层，楼层高 3.3m） */
+  if(!ok){
+   const up=player.y+.55;
+   if(!solidAt(nx,nz,up)){const t=groundAt(nx,nz,up+STEP,STEP);if(t!==null&&t<=up+STEP&&t>player.y-.02){ok=true;g=t}}
+  }
+  if(!ok)continue;
   player.x=nx;player.z=nz;
-  if(g>player.y&&g-player.y<=.32){player.y=g;vy=0;grounded=true}
+  if(g>player.y+.001){player.y=g;vy=0;grounded=true}
  }
 }
 function stepWalk(dt){

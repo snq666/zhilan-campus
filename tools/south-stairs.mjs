@@ -1,64 +1,67 @@
-// 用"能走上去"的踏步替换南楼那部装饰性双跑楼梯（原楼梯是实心斜坡盒，侧面被烘焙当成墙，人上不去）。
-//   node tools/south-stairs.mjs           # 删旧楼梯 + 生成新楼梯（写 src/Campus.sculta，备份到 build/）
-//   node tools/south-stairs.mjs --revert  # 按 group 名删掉生成的楼梯（旧楼梯需 git checkout 恢复）
+// 南楼楼梯：直跑楼梯（一跑到顶），替代原来的装饰斜坡盒。
+//   node tools/south-stairs.mjs           # 删旧楼梯 + 逐层生成（写 src/Campus.sculta，备份到 build/）
+//   node tools/south-stairs.mjs --revert  # 只删掉生成的楼梯（旧楼梯请 git checkout 恢复）
 //
-// 几何：sculta 是 Z-up。楼梯井 x -22.08..-18.4（宽 3.68）、y -44.6..-49.2（深 4.6）、
-// 一跑靠西（x=-21.1）、二跑靠东（x=-19.35），共 18 级、级高 0.18、踏面 0.36，中间平台 1.36m，
-// 从 0.132 升到 3.37（正好是二层走廊面）。踏步高度差 0.18 < STEP 0.46，所以能直接走上去。
+// 为什么是直跑：折返梯在梯井里两跑并列，原来的扶手/梁会从新踏步中间穿过（实测截图里就是乱的），
+// 而梯井进深 4.7m 正好放 18 级 × 0.26m 踏面 = 4.68m，一跑到底既干净又好走。
+// sculta 是 Z-up：move(x,y,z) 的 y 是平面第二轴、z 是高度；层高 3.24m。
 import {readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync} from 'node:fs';
 
-const SRC = 'src/Campus.sculta';
-const GROUP = '本部/南楼/双跑楼梯';
-const NEW_GROUP = '本部/南楼/双跑楼梯2';
-const APPLY = !process.argv.includes('--revert');
-const src = readFileSync(SRC, 'utf8').split(/\r?\n/);
+const SRC = (process.argv.find((a) => a.startsWith('--src=')) || '--src=src/Campus.sculta').slice(6);
+const OLD_GROUP = '本部/南楼/双跑楼梯';
+const NEW_GROUP = '本部/南楼/楼梯（直跑）';
+const apply = !process.argv.includes('--revert');
+const lines = readFileSync(SRC, 'utf8').split(/\r?\n/);
+const isOld = (l) => l.includes(`group("${OLD_GROUP}")`);
+const isNew = (l) => l.includes('本部/南楼/楼梯') || l.includes('本部/南楼/双跑楼梯2');
+const kept = lines.filter((l) => (apply ? !isOld(l) && !isNew(l) : !isNew(l)));
+const removed = lines.length - kept.length;
 
 if (!existsSync('build')) mkdirSync('build');
-
-const isOld = (l) => l.includes(`group("${GROUP}")`);
-const isNew = (l) => l.includes(`group("${NEW_GROUP}")`);
-const kept = src.filter((l) => !(APPLY ? isOld(l) || isNew(l) : isNew(l)));
-const removed = src.length - kept.length;
-
-if (!APPLY) {
+if (!apply) {
   writeFileSync(SRC, kept.join('\n'));
-  console.log(`已移除新楼梯 ${removed} 行（旧楼梯请用 git checkout 恢复）`);
+  console.log(`已移除生成的楼梯 ${removed} 行`);
   process.exit(0);
 }
 
-// ---- 生成新楼梯 ----
-const X0 = -22.08, X1 = -18.4, Y0 = -44.6, RISE = 0.18, TREAD = 0.36, FLOOR = 0.132;
-const westX = (X0 + X1) / 2 - 1.05;   // 一跑中心线
-const eastX = (X0 + X1) / 2 + 1.05;   // 二跑中心线
-const w = 1.55;                        // 单跑宽
-const matStep = 'mat("mc9c2b2",color=(0.7882353,0.7607843,0.6823529),roughness=.7)';
-const matTrim = 'mat("mb7b3a6",color=(0.7176471,0.7019608,0.6509804),roughness=.72)';
-const L = [];
+const X0 = -22.05, X1 = -18.45;             // 梯井净宽 3.6m
+const ZTOP = 49.30, ZBOT = 44.62;           // three 坐标里梯段的南北两端（= 3.24/18 级 × 0.26 踏面）
+const RISE = 0.18, TREAD = 0.26, N = 18;
+const FLOOR = 0.132, STOREY = 3.24;
+const CX = (X0 + X1) / 2, W = X1 - X0;
+const matStep = 'mat("mc9c2b2",color=(0.7882353,0.7607843,0.6823529),roughness=.72)';
+const matTrim = 'mat("mb7b3a6",color=(0.7176471,0.7019608,0.6509804),roughness=.74)';
 const g = `group("${NEW_GROUP}")`;
+const L = [];
+const f = (v) => (+v).toFixed(3);
+const box = (name, w, d, h, x, y, z, mat) =>
+  L.push(`${name} = box(${f(w)},${f(d)},${f(h)}) | ${mat} | move(${f(x)},${f(y)},${f(z)}) | ${g}`);
 
-// 一跑：从北（y=Y0，靠走廊）向南升 9 级
-for (let i = 0; i < 9; i++) {
-  const y = Y0 - TREAD * (i + 0.5);
-  const z = FLOOR + RISE * (i + 1) - RISE / 2;
-  L.push(`ss${i}a = box(${w},${TREAD},${RISE}) | ${matStep} | move(${westX.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}) | ${g}`);
+// sculta 的 y = -three.z，所以梯段从 y=-ZTOP 走到 y=-ZBOT
+for (let s = 0; s < 6; s++) {
+  const base = FLOOR + s * STOREY;
+  for (let i = 0; i < N; i++) {
+    const zc = ZBOT + TREAD * (i + 0.5);       // three z
+    const top = base + RISE * (i + 1);
+    // 踏面（含 2cm 前缘），厚 0.30，垂下来把上一级的空隙盖住
+    box(`s${s}t${i}`, W, TREAD + 0.02, 0.30, CX, -zc, top - 0.15, matStep);
+    // 踢面
+    box(`s${s}r${i}`, W, 0.03, RISE + 0.03, CX, -(ZBOT + TREAD * i), top - RISE / 2, matTrim);
+  }
+  // 两侧梯梁，把踏板在视觉上串成整体
+  for (const [tag, x] of [['w', X0 + 0.12], ['e', X1 - 0.12]]) {
+    box(`s${s}beam${tag}`, 0.2, 0.42, 0.5, x, -(ZBOT + TREAD * N / 2), base + 0.9, matTrim);
+    box(`s${s}beam2${tag}`, 0.2, 0.42, 0.5, x, -(ZBOT + TREAD * N / 2), base + 2.5, matTrim);
+  }
 }
-// 中间平台（横跨两跑）
-const landY = Y0 - TREAD * 9 - 0.68;
-L.push(`ssland = box(${(X1 - X0 - 0.24).toFixed(3)},1.36,0.2) | ${matTrim} | move(${((X0 + X1) / 2).toFixed(3)},${landY.toFixed(3)},${(FLOOR + RISE * 9 - 0.1).toFixed(3)}) | ${g}`);
-// 二跑：从平台往回（向北）继续升 9 级
-for (let i = 0; i < 9; i++) {
-  const y = landY + 0.68 + TREAD * (i + 0.5);
-  const z = FLOOR + RISE * (10 + i) - RISE / 2;
-  L.push(`ss${i}b = box(${w},${TREAD},${RISE}) | ${matStep} | move(${eastX.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}) | ${g}`);
-}
-// 二层出口平台（与走廊楼板同高 3.37）
-L.push(`sstop = box(${(X1 - X0 - 0.24).toFixed(3)},1.0,0.2) | ${matTrim} | move(${((X0 + X1) / 2).toFixed(3)},${(Y0 + 0.2).toFixed(3)},${(3.37 - 0.1).toFixed(3)}) | ${g}`);
-// 两侧梯梁（扶手的替代物，薄板贴墙）
-for (const x of [X0 + 0.08, X1 - 0.08]) {
-  L.push(`ssbeam${x.toFixed(1).replace('-', 'm').replace('.', '_')} = box(0.12,4.9,0.5) | ${matTrim} | move(${x.toFixed(3)},${(Y0 - 2.45).toFixed(3)},${(3.37 / 2).toFixed(3)}) | ${g}`);
-}
+
+// 梯井四周的墙（原来删掉装饰件后这里是个通到屋顶的缺口）
+const H = STOREY * 6 + 0.6;
+box('ssWallW', 0.18, 5.2, H, X0 - 0.09, -(ZBOT + ZTOP) / 2, H / 2, matTrim);
+box('ssWallE', 0.18, 5.2, H, X1 + 0.09, -(ZBOT + ZTOP) / 2, H / 2, matTrim);
+box('ssWallS', X1 - X0 + 0.36, 0.18, H, CX, -ZTOP - 0.09, H / 2, matTrim);
 
 const out = kept.concat(L).join('\n');
 copyFileSync(SRC, `build/Campus.sculta.bak-${Date.now()}`);
 writeFileSync(SRC, out);
-console.log(`删旧楼梯 ${removed} 行，生成 ${L.length} 件新楼梯（group ${NEW_GROUP}）；文件 ${src.length} → ${out.split('\n').length} 行`);
+console.log(`删旧楼梯 ${removed} 行，生成 ${L.length} 件（6 层直跑），group ${NEW_GROUP}；${lines.length} → ${out.split('\n').length} 行`);
