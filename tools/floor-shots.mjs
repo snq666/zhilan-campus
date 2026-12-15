@@ -45,7 +45,7 @@ console.log('loaded =', await evalJs('document.body.dataset.loadedCampus || "?"'
 // 进第一视角
 await evalJs(`window.__zl && (document.getElementById('vmode').click(), 1)`);
 await sleep(400);
-for (const n of [2, 3, 6]) {
+for (const n of [0, 1, 2, 3, 6]) {
   await evalJs(`(()=>{const s=document.getElementById('wfloor');s.value='${n}';s.dispatchEvent(new Event('change'));return 1})()`);
   await sleep(900);
   const info = await evalJs(`(()=>{const p=window.__zl.player;return JSON.stringify({x:+p.x.toFixed(1),y:+p.y.toFixed(2),z:+p.z.toFixed(1),floor:document.body.dataset.floor,mode:document.body.dataset.camera})})()`);

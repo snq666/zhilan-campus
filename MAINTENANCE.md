@@ -112,12 +112,22 @@ src/viewer.js 不再用 OrbitControls，改成自建控制器：
 
 碰撞来自离线烘焙的栅格 src/walk.json（不是运行时 raycast）：
 
-\\\ash
+```sh
 node tools/bake-walk.mjs     # models/Campus.glb → src/walk.json（约 2 秒，1.8MB）
 node src/pack.cjs            # 把 walk.json 注入页面 __walk__
-\\\
+```
 
 - 栅格 0.5m（710×647），每格存若干"地面高度"+若干竖直"墙体区间"（Int16 厘米），所以能在楼下走、不会被吸到屋顶。
 - 眼高 1.62m、步高 0.46m、半径 0.36m；地面取"脚下最近的可站立面"，墙体与"脚底+0.32 ~ +1.55m"重叠时才阻挡。
 - 改了校园模型（地形/楼梯/加建）**必须重跑 bake-walk**，否则会穿墙或浮空。
 - 调试钩子：控制台 __zl（player / stepWalk(1/60) / groundAt / wallAt / setMode），document.body.dataset 里有 camera/mode/pos/calls/frame。
+
+### 楼层直达（进教学楼）
+
+第一视角工具栏里多了一个 `<select id="wfloor">`（内院 / 一层…六层），选一层就把人放到**该层走廊**上，朝向走廊纵深。原因：主楼在模型里**没有可走楼梯**（`FourStairs`/`RearStairs` 只是 `models/` 里的独立 GLB，没进 `Campus.sculta`），而 2F 以上的外墙是整片实墙（沿 z=44 剖面全是 `[0.13,25.74]`），室内楼板从 z≥44.5 才开始——硬接楼梯会走到内院上空然后掉下去。
+
+- 实现：`src/viewer.js` 的 `goFloor(n)`。`n=0` 用 `routes.garden_points`；`n=1..6` 在 8 个走廊锚点（`[-24.4,30]/[-24.4,20]/[24.4,30]/[24.4,20]/[0,47]/[0,24]/[-12,44]/[12,44]`）× 4 个方向里，挑"本层有地面、人不被墙挡、沿该方向能连走 ≥8m"的那个，写 `player` 与 `yaw`；都不合格才退回"本层环线上离玩家最近的点"。
+- 落地高度取自 `walk.json` 里"与本层基准高度 `routes.height[n-1]` 相差 <0.6m"的那层地面，所以不会掉到下层或吸到屋顶。
+- 验收：`node tools/floor-shots.mjs [端口]` —— 起 headless Edge、进第一视角、依次跳 0/1/2/3/6 层、每层向前走 1.5 秒并截图到 `build/floor-N.png`。实测各层都能沿走廊连走 10.8m（7.2 m/s × 1.5s），高度恒定。
+- 上层走廊在模型里是**两侧带玻璃/栏杆的连廊**，不是封闭内廊；走到走廊尽头会顶墙，属模型边界，不是碰撞错误。
+- 若以后在 `Campus.sculta` 里补了真楼梯：按上面两条命令重烘 + 重打包即可，楼梯不需要额外代码——`bake-walk.mjs` 已把"矮于 0.46m 的竖向面"当踏步立面而不是墙（`risers` 计数）。
