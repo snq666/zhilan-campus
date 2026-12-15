@@ -1,4 +1,4 @@
-import * as T from 'three';
+﻿import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
@@ -189,7 +189,7 @@ function setMode(m){
   if(cam){camPos.copy(cam.position);cam.near=.1;cam.fov=info()[3];
    pitch=T.MathUtils.clamp(pitch,-1.15,-.32);cam.updateProjectionMatrix()}
  }
- $('vmode').textContent=walking?'第一视角':'上帝视角';
+ $('vmode').textContent=walking?'切上帝视角':'回第一视角';
  $('help').textContent=walking?'WASD 移动　·　Shift 快走　·　空格跳　·　点击画面锁定鼠标　·　V 切上帝视角'
   :'WASD 平移　·　Q/E 升降　·　拖动环视　·　滚轮推进　·　V 切第一视角';
  sr.camera=mode;applyCam();render()
@@ -378,7 +378,7 @@ async function jump(i){
  $('help').textContent=lite?'拖动平移　·　滚轮缩放　·　左右键切换'
   :mode==='walk'?'WASD 移动　·　Shift 快走　·　空格跳　·　点击画面锁定鼠标　·　V 切上帝视角'
   :'WASD 平移　·　Q/E 升降　·　拖动环视　·　滚轮推进　·　V 切第一视角';
- $('vmode').textContent=mode==='walk'?'第一视角':'上帝视角';
+ $('vmode').textContent=mode==='walk'?'切上帝视角':'回第一视角';
  document.querySelectorAll('#strip button').forEach((o,j)=>{o.classList.toggle('active',j===current);o.setAttribute('aria-pressed',j===current)});
  $('v'+current).scrollIntoView({block:'nearest',inline:'center'});sr.mode=lite?'images':'3d';sr.selected=current;
  $('download').download=name+'.glb';$('download').href=attach(name).url;
