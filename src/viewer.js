@@ -153,6 +153,12 @@ function spawnAt(x,z){
 // 楼层瞬移：把玩家直接放到该层走廊环线上（主楼没有可走楼梯，用楼层选择代替爬楼）
 function goFloor(n){
  const g=walkGrid();
+ if(n===7){ // 南楼楼梯口：站到梯段脚下，朝上坡方向
+  const y=groundLow(-21.1,45.2)??.132;
+  player.x=-21.1;player.z=45.2;player.y=y+.002;vy=0;grounded=true;
+  yaw=Math.PI;pitch=0;sr.floor='7';sr.floorDbg='南楼楼梯口';
+  return
+ }
  const inGarden=n===0;
  const idx=inGarden?0:Math.max(0,Math.min(routes.loop_points.length-1,n-1));
  const pts=inGarden?routes.garden_points:(routes.loop_points[idx]||[]);
@@ -243,7 +249,7 @@ function tryMove(dx,dz){
   const g=groundAt(nx,nz,player.y+STEP,STEP);
   if(g===null||g>player.y+STEP)continue;
   player.x=nx;player.z=nz;
-  if(grounded&&g>player.y)player.y=g
+  if(g>player.y){player.y=g;vy=0;grounded=true}
  }
 }
 function stepWalk(dt){

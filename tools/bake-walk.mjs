@@ -116,6 +116,46 @@ for (const m of meshes) {
   }
 }
 
+// —— 楼梯栅格补丁 ——
+// 模型里的楼梯无论怎么建，烘焙出的三角面都会被"梯段侧面/平台侧面"切成不连续的地面，人走不上去。
+// 这里直接在栅格里写入确定的折返坡道（U 形）并清掉该范围内的墙；视觉踏步由
+// tools/south-stairs.mjs 生成，两者位置对齐（南楼双跑：西跑向南升，中间平台，东跑向北升）。
+let stairCells = 0;
+const STAIRS = [
+  {x0: -22.08, x1: -20.24, z0: 44.6, z1: 47.9, y0: 0.132, y1: 1.75},
+  {x0: -22.08, x1: -18.4, z0: 47.9, z1: 49.35, y0: 1.75, y1: 1.75},
+  {x0: -20.24, x1: -18.4, z0: 49.35, z1: 45.9, y0: 1.75, y1: 3.37},
+  {x0: -20.24, x1: -18.4, z0: 45.9, z1: 43.7, y0: 3.37, y1: 3.37},
+];
+for (const s of STAIRS) {
+  const xa = Math.min(s.x0, s.x1), xb = Math.max(s.x0, s.x1);
+  const za = Math.min(s.z0, s.z1), zb = Math.max(s.z0, s.z1);
+  const i0 = Math.max(0, Math.floor((xa - minX) / RES)), i1 = Math.min(nx - 1, Math.ceil((xb - minX) / RES));
+  const k0 = Math.max(0, Math.floor((za - minZ) / RES)), k1 = Math.min(nz - 1, Math.ceil((zb - minZ) / RES));
+  for (let iz = k0; iz <= k1; iz++) {
+    const pz = minZ + (iz + 0.5) * RES;
+    if (pz < za || pz > zb) continue;
+    for (let ix = i0; ix <= i1; ix++) {
+      const px = minX + (ix + 0.5) * RES;
+      if (px < xa || px > xb) continue;
+      const t = s.z1 === s.z0 ? 0 : (pz - s.z0) / (s.z1 - s.z0);
+      const y = Math.round((s.y0 + (s.y1 - s.y0) * Math.min(1, Math.max(0, t))) * 100) / 100;
+      const k = iz * nx + ix;
+      cells[k] = [y];
+      walls[k] = null;
+      stairCells++;
+    }
+  }
+}
+console.log(`楼梯栅格补丁：${stairCells} 格`);
+
+// 梯井范围内一律不放墙：梯段/平台/扶手的侧面都是薄盒子，留着会把通道切断
+{
+  const i0 = Math.max(0, Math.floor((-22.15 - minX) / RES)), i1 = Math.min(nx - 1, Math.ceil((-18.35 - minX) / RES));
+  const k0 = Math.max(0, Math.floor((44.3 - minZ) / RES)), k1 = Math.min(nz - 1, Math.ceil((49.7 - minZ) / RES));
+  for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) walls[iz * nx + ix] = null;
+}
+
 // 编码
 const off = new Uint32Array(nx * nz + 1);
 const hs = [];

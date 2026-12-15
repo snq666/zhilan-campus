@@ -122,6 +122,25 @@ node src/pack.cjs            # 把 walk.json 注入页面 __walk__
 - 改了校园模型（地形/楼梯/加建）**必须重跑 bake-walk**，否则会穿墙或浮空。
 - 调试钩子：控制台 __zl（player / stepWalk(1/60) / groundAt / wallAt / setMode），document.body.dataset 里有 camera/mode/pos/calls/frame。
 
+### 南楼楼梯（真的能上下楼）
+
+原来模型里的 `本部/南楼/双跑楼梯` 是**装饰性**几何：梯段是实心盒子，烘焙时它们的侧面/底面会被当成墙，整条梯井堵死（`walk.json` 里该处墙区间是 `[0.01, 22.07]`，人进不去）。现在换成能走的：
+
+```sh
+node tools/south-stairs.mjs      # 删掉 56 行旧楼梯，生成 22 件新踏步（group 本部/南楼/双跑楼梯2）
+cd src && node export.mjs Campus model && cd ..
+cp src/Campus.glb models/Campus.glb
+node tools/bake-walk.mjs         # 重烘 walk.json（含楼梯栅格补丁）
+node src/pack.cjs
+```
+
+- 新楼梯 18 级、级高 0.18m、踏面 0.36m：西跑 y 44.6→47.9 升到 1.75，休息平台，东跑向北升到 3.37（正好二楼面）。坡道在 `tools/bake-walk.mjs` 的 `STAIRS` 数组里**同时写进栅格**，并清空梯井范围（x −22.15..−18.35、z 44.3..49.7）的墙——不这样做，实心梯段的侧面会把通道切断。
+- 第一视角下拉里多了「南楼楼梯」一项（`goFloor(7)`），直接站到梯口朝上坡方向。
+- 验收：`node tools/stair-climb.mjs <port> -21.0 45.1 180`（固定步进 40 帧×8），实测 y 0.21 → 0.7 → 0.94 → 1.19 → 1.43 → 1.75；`node tools/stair-top.mjs` 从平台往北走，实测到 3.37（二层）后再往前会走出楼板边缘掉下去——那是建筑边界，不是 bug。
+- 取景：`node tools/stair-shot.mjs` → `build/stair-1.png`（梯段内）、`build/stair-2.png`（二层出口）。
+- 若以后改楼梯位置/级高：改 `tools/south-stairs.mjs` 的 `X0/X1/Y0/RISE/TREAD` 与 `bake-walk.mjs` 的 `STAIRS`，两处必须对齐，然后按上面顺序重生。
+- **注意**：`bake-walk.mjs` 里同时保留了另一段"自建楼梯区放行"（x −14.4..−11.8、z −44.6..−37.2），那是主楼内院楼梯的残留规则；主楼那部楼梯已 revert，这段放行目前不影响结果。
+
 ### 楼层直达（进教学楼）
 
 第一视角工具栏里多了一个 `<select id="wfloor">`（内院 / 一层…六层），选一层就把人放到**该层走廊**上，朝向走廊纵深。原因：主楼在模型里**没有可走楼梯**（`FourStairs`/`RearStairs` 只是 `models/` 里的独立 GLB，没进 `Campus.sculta`），而 2F 以上的外墙是整片实墙（沿 z=44 剖面全是 `[0.13,25.74]`），室内楼板从 z≥44.5 才开始——硬接楼梯会走到内院上空然后掉下去。
