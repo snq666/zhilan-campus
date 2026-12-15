@@ -15,3 +15,28 @@
 - [整校模型](models/Campus.glb)与[分栋模型](models/)由Sculta导出，尺寸单位为米。
 - src/Campus.sculta是完整建模指令。安装支持Pipe和WASM会话接口的sculta-3d后，在src下运行node export.mjs Campus full Campus 2560 iso分批严格检查并导出。
 - src/viewer.js与template.html是网页源文件，发布页已内嵌Three.js、模型、预览与视角数据。仓库不包含原始照片。
+
+## 开发
+
+从「只看页面」到「能改这一套」需要的材料都在仓库里：
+
+| 想了解 | 看这里 |
+| --- | --- |
+| 整条构建链、坐标系、运行时结构、碰撞栅格格式 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 41 个开发/诊断脚本的用途与用法 | [docs/TOOLS.md](docs/TOOLS.md) |
+| 环境、改动铁律、加视角/改模型的做法、已知的坑 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 每轮改动的由来与验收方式 | [MAINTENANCE.md](MAINTENANCE.md) |
+
+最短上手路径：
+
+```bash
+npm ci
+npm run build            # 由现有模型与源码重打包 index.html（确定性，逐字节可复现）
+npm run check:rebuild    # 46 个模型与 provenance 的 sha256 对照
+npm run serve            # 打开 127.0.0.1:8765
+```
+
+第一视角（`V` 切换）的碰撞来自 `src/walk.json`，由 `node tools/bake-walk.mjs`
+从 `models/Campus.glb` 烘焙；改了模型就要重烘，否则会穿墙或上不了台阶。
+行道树是页面侧的 `models/Trees.glb`（442+ 实例），不在 `Campus.sculta` 内——
+Sculta 的 CSG 只接受闭合流形，卡片式叶片会被拒绝，原因见 ARCHITECTURE。
