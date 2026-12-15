@@ -1,5 +1,7 @@
 # 常德芷兰实验学校 · 本部三维漫游
 
+开发仓：[snq666/zhilan-campus](https://github.com/snq666/zhilan-campus) · 在线漫游：[snq666.github.io/zhilan-campus](https://snq666.github.io/zhilan-campus/)
+
 维护材料现已补齐：[复建说明](MAINTENANCE.md)、[Block原场景](src/Block.sculta)、[路线生成与校核](src/route_test.py)、[预览映射](src/preview-map.json)、[模型与源码索引](src/model-map.json)。安装使用 `npm ci`，网页打包使用 `npm run build`。
 
 [打开漫游](https://zht0711.github.io/zhilan-campus/) · [四角楼内梯](https://zht0711.github.io/zhilan-campus/#stairs) · [后部内梯](https://zht0711.github.io/zhilan-campus/#rearstairs) · [文化长廊](https://zht0711.github.io/zhilan-campus/#culture) · [体育馆](https://zht0711.github.io/zhilan-campus/#glass) · [食堂](https://zht0711.github.io/zhilan-campus/#doors)
