@@ -1,4 +1,4 @@
-﻿import * as T from 'three';
+import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
@@ -138,20 +138,21 @@ function floorNear(x,z,fromY){
 function spawnAt(x,z){
  const g=walkGrid();
  if(g){
-  for(let r=0;r<70;r+=1.2)for(let a=0;a<20;a++){
-   const px=x+Math.cos((a/20)*6.2832)*r,pz=z+Math.sin((a/20)*6.2832)*r;
+  for(const R of[2.6,1.2])for(let r=0;r<70;r+=1.2)for(let a=0;a<24;a++){
+   const px=x+Math.cos((a/24)*6.2832)*r,pz=z+Math.sin((a/24)*6.2832)*r;
    if(cellAt(px,pz)<0)continue;
    const y=groundLow(px,pz);
    if(y===null)continue;
    if(wallAt(px,pz,y))continue;
-   if(!clearAt(px,pz,y))continue;          // 周围 1.1m 内没有墙，避免卡在栏杆边
+   if(!clearAt(px,pz,y,R))continue;        // 周围留空地，避免贴墙、卡栏杆或站在屋檐下
    player.x=px;player.z=pz;player.y=y+0.002;vy=0;grounded=true;return
   }
  }
  player.x=x;player.z=z;player.y=groundLow(x,z)??.13;vy=0;grounded=true
 }
-function clearAt(x,z,y){
- for(const[dx,dz]of[[1.1,0],[-1.1,0],[0,1.1],[0,-1.1]])if(solidAt(x+dx,z+dz,y))return false;
+function clearAt(x,z,y,r=1.1){
+ const k=r/Math.SQRT2;
+ for(const[dx,dz]of[[r,0],[-r,0],[0,r],[0,-r],[k,k],[k,-k],[-k,k],[-k,-k]])if(solidAt(x+dx,z+dz,y))return false;
  return true
 }
 // 附近"最低的一层地面"（跨房间时取地面层，避免站到屋顶）
