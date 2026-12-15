@@ -1,42 +1,32 @@
-# 常德芷兰实验学校 · 本部三维漫游
+# 甯稿痉鑺峰叞瀹為獙瀛︽牎 路 鏈儴涓夌淮婕父
 
-维护材料现已补齐：[复建说明](MAINTENANCE.md)、[Block原场景](src/Block.sculta)、[路线生成与校核](src/route_test.py)、[预览映射](src/preview-map.json)、[模型与源码索引](src/model-map.json)。安装使用 `npm ci`，网页打包使用 `npm run build`。
+寮€鍙戜粨锛歔snq666/zhilan-campus](https://github.com/snq666/zhilan-campus) 路 鍦ㄧ嚎婕父锛歔snq666.github.io/zhilan-campus](https://snq666.github.io/zhilan-campus/)
 
-[打开漫游](https://zht0711.github.io/zhilan-campus/) · [四角楼内梯](https://zht0711.github.io/zhilan-campus/#stairs) · [后部内梯](https://zht0711.github.io/zhilan-campus/#rearstairs) · [文化长廊](https://zht0711.github.io/zhilan-campus/#culture) · [体育馆](https://zht0711.github.io/zhilan-campus/#glass) · [食堂](https://zht0711.github.io/zhilan-campus/#doors)
+缁存姢鏉愭枡鐜板凡琛ラ綈锛歔澶嶅缓璇存槑](MAINTENANCE.md)銆乕Block鍘熷満鏅痌(src/Block.sculta)銆乕璺嚎鐢熸垚涓庢牎鏍竇(src/route_test.py)銆乕棰勮鏄犲皠](src/preview-map.json)銆乕妯″瀷涓庢簮鐮佺储寮昡(src/model-map.json)銆傚畨瑁呬娇鐢?`npm ci`锛岀綉椤垫墦鍖呬娇鐢?`npm run build`銆?
+[鎵撳紑婕父](https://zht0711.github.io/zhilan-campus/) 路 [鍥涜妤煎唴姊痌(https://zht0711.github.io/zhilan-campus/#stairs) 路 [鍚庨儴鍐呮](https://zht0711.github.io/zhilan-campus/#rearstairs) 路 [鏂囧寲闀垮粖](https://zht0711.github.io/zhilan-campus/#culture) 路 [浣撹偛棣哴(https://zht0711.github.io/zhilan-campus/#glass) 路 [椋熷爞](https://zht0711.github.io/zhilan-campus/#doors)
 
-非官方学习与展示模型，基于照片和航拍估配。部分区域缺少测绘资料，门组数量、宿舍楼位、楼层与题字仍待核实。
+闈炲畼鏂瑰涔犱笌灞曠ず妯″瀷锛屽熀浜庣収鐗囧拰鑸媿浼伴厤銆傞儴鍒嗗尯鍩熺己灏戞祴缁樿祫鏂欙紝闂ㄧ粍鏁伴噺銆佸鑸嶆ゼ浣嶃€佹ゼ灞備笌棰樺瓧浠嶅緟鏍稿疄銆?
+椤甸潰鍚?9涓瑙掋€傛嫋鍔ㄦ棆杞紝婊氳疆缂╂斁锛屾寜H鏀惰捣鎺т欢锛屾寜0鍥炲埌鍏ㄦ櫙銆備笅杞絠ndex.html鍙绾挎祻瑙堛€備笁缁翠笉鍙敤鏃惰嚜鍔ㄥ垏鎹㈠埌鍥鹃泦銆?
+鏈疆鎸夌幇鍦鸿鏄庤ˉ榻愪富妤煎唴閮ㄥ洓瑙掓ゼ姊紝骞舵彁渚涘紑椤朵笌杩戠湅鏈轰綅銆傚洓瑙掓暟閲忓凡纭锛涙浜曚綅缃€侀璺戞湞鍚戝拰灏哄浠嶆寜寮€闂翠及閰嶏紝鍏紑璧勬枡鏈壘鍒板彲鏍稿疄鐨勫钩闈㈠浘銆傚師瀹ゅ涓ゅ澶фゼ姊繚鐣欍€傝タ鐪嬪彴鎸夊吀绀煎強鍐涜鐓х墖璋冩暣涓ょ考褰╄壊搴у腑銆佷腑澶富甯彴鍙婂垎娈靛眿妫氾紝椋熷爞琛ュ彇椁愮獥鍙ｅ拰鍙风爜鏍囩墝銆?
+[璧勬枡涓庢牎鍑嗚鏄嶿(SOURCES.md)銆傛暣鏍?0,753浠躲€?,453缁勫師鍨嬮€氳繃Sculta涓ユ牸闂悎妫€鏌ャ€傝矾绾挎娊妫€1,680澶勫噣绌恒€?,374鐐硅惤鍦伴€氳繃锛涘悓缁勭瓑鎺ヨЕ鏈┓涓撅紝甯歌妫€鏌ヤ粛鏈?74鏉＄浉浜ゆ彁绀恒€備竴姣斾竴鐩爣灏氭湭瀹屾垚銆?
+- [鏁存牎妯″瀷](models/Campus.glb)涓嶽鍒嗘爧妯″瀷](models/)鐢盨culta瀵煎嚭锛屽昂瀵稿崟浣嶄负绫炽€?- src/Campus.sculta鏄畬鏁村缓妯℃寚浠ゃ€傚畨瑁呮敮鎸丳ipe鍜學ASM浼氳瘽鎺ュ彛鐨剆culta-3d鍚庯紝鍦╯rc涓嬭繍琛宯ode export.mjs Campus full Campus 2560 iso鍒嗘壒涓ユ牸妫€鏌ュ苟瀵煎嚭銆?- src/viewer.js涓巘emplate.html鏄綉椤垫簮鏂囦欢锛屽彂甯冮〉宸插唴宓孴hree.js銆佹ā鍨嬨€侀瑙堜笌瑙嗚鏁版嵁銆備粨搴撲笉鍖呭惈鍘熷鐓х墖銆?
+## 寮€鍙?
+浠庛€屽彧鐪嬮〉闈€嶅埌銆岃兘鏀硅繖涓€濂椼€嶉渶瑕佺殑鏉愭枡閮藉湪浠撳簱閲岋細
 
-页面含69个视角。拖动旋转，滚轮缩放，按H收起控件，按0回到全景。下载index.html可离线浏览。三维不可用时自动切换到图集。
-
-本轮按现场说明补齐主楼内部四角楼梯，并提供开顶与近看机位。四角数量已确认；梯井位置、首跑朝向和尺寸仍按开间估配，公开资料未找到可核实的平面图。原室外两处大楼梯保留。西看台按典礼及军训照片调整两翼彩色座席、中央主席台及分段屋棚，食堂补取餐窗口和号码标牌。
-
-[资料与校准说明](SOURCES.md)。整校60,753件、4,453组原型通过Sculta严格闭合检查。路线抽检1,680处净空、7,374点落地通过；同组等接触未穷举，常规检查仍有674条相交提示。一比一目标尚未完成。
-
-- [整校模型](models/Campus.glb)与[分栋模型](models/)由Sculta导出，尺寸单位为米。
-- src/Campus.sculta是完整建模指令。安装支持Pipe和WASM会话接口的sculta-3d后，在src下运行node export.mjs Campus full Campus 2560 iso分批严格检查并导出。
-- src/viewer.js与template.html是网页源文件，发布页已内嵌Three.js、模型、预览与视角数据。仓库不包含原始照片。
-
-## 开发
-
-从「只看页面」到「能改这一套」需要的材料都在仓库里：
-
-| 想了解 | 看这里 |
+| 鎯充簡瑙?| 鐪嬭繖閲?|
 | --- | --- |
-| 整条构建链、坐标系、运行时结构、碰撞栅格格式 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| 41 个开发/诊断脚本的用途与用法 | [docs/TOOLS.md](docs/TOOLS.md) |
-| 环境、改动铁律、加视角/改模型的做法、已知的坑 | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| 每轮改动的由来与验收方式 | [MAINTENANCE.md](MAINTENANCE.md) |
+| 鏁存潯鏋勫缓閾俱€佸潗鏍囩郴銆佽繍琛屾椂缁撴瀯銆佺鎾炴爡鏍兼牸寮?| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 41 涓紑鍙?璇婃柇鑴氭湰鐨勭敤閫斾笌鐢ㄦ硶 | [docs/TOOLS.md](docs/TOOLS.md) |
+| 鐜銆佹敼鍔ㄩ搧寰嬨€佸姞瑙嗚/鏀规ā鍨嬬殑鍋氭硶銆佸凡鐭ョ殑鍧?| [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 姣忚疆鏀瑰姩鐨勭敱鏉ヤ笌楠屾敹鏂瑰紡 | [MAINTENANCE.md](MAINTENANCE.md) |
 
-最短上手路径：
+鏈€鐭笂鎵嬭矾寰勶細
 
 ```bash
 npm ci
-npm run build            # 由现有模型与源码重打包 index.html（确定性，逐字节可复现）
-npm run check:rebuild    # 46 个模型与 provenance 的 sha256 对照
-npm run serve            # 打开 127.0.0.1:8765
+npm run build            # 鐢辩幇鏈夋ā鍨嬩笌婧愮爜閲嶆墦鍖?index.html锛堢‘瀹氭€э紝閫愬瓧鑺傚彲澶嶇幇锛?npm run check:rebuild    # 46 涓ā鍨嬩笌 provenance 鐨?sha256 瀵圭収
+npm run serve            # 鎵撳紑 127.0.0.1:8765
 ```
 
-第一视角（`V` 切换）的碰撞来自 `src/walk.json`，由 `node tools/bake-walk.mjs`
-从 `models/Campus.glb` 烘焙；改了模型就要重烘，否则会穿墙或上不了台阶。
-行道树是页面侧的 `models/Trees.glb`（442+ 实例），不在 `Campus.sculta` 内——
-Sculta 的 CSG 只接受闭合流形，卡片式叶片会被拒绝，原因见 ARCHITECTURE。
+绗竴瑙嗚锛坄V` 鍒囨崲锛夌殑纰版挒鏉ヨ嚜 `src/walk.json`锛岀敱 `node tools/bake-walk.mjs`
+浠?`models/Campus.glb` 鐑樼剻锛涙敼浜嗘ā鍨嬪氨瑕侀噸鐑橈紝鍚﹀垯浼氱┛澧欐垨涓婁笉浜嗗彴闃躲€?琛岄亾鏍戞槸椤甸潰渚х殑 `models/Trees.glb`锛?42+ 瀹炰緥锛夛紝涓嶅湪 `Campus.sculta` 鍐呪€斺€?Sculta 鐨?CSG 鍙帴鍙楅棴鍚堟祦褰紝鍗＄墖寮忓彾鐗囦細琚嫆缁濓紝鍘熷洜瑙?ARCHITECTURE銆?
