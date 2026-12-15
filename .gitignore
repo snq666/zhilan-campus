@@ -4,3 +4,8 @@ __pycache__/
 *.tmp
 .rebuild-check/
 .rebuild-check.html
+
+src/Campus.glb
+src/Prototypes.glb
+_tgz/
+build/

@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>道具探针 · zhilan</title>
+<style>html,body{margin:0;height:100%;background:#e9eef2}#s{display:block;width:100vw;height:100vh}</style>
+<canvas id="s"></canvas>
+<script type="importmap">
+{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}
+</script>
+<script type="module">
+// 近景探针：把相机放到场景里任意一点，用来目视核对树 / 路灯 / 长椅等道具。
+// 用法：http://127.0.0.1:8765/tools/probe.html?x=-117.1&y=18.2&h=2.4&d=11&a=135&fov=45
+//   x,y  —— Sculta 平面坐标（米）；页面会自动换成 three 的 (x, z) = (x, -y)
+//   h    —— 相机离地高度；d —— 到目标的水平距离；a —— 观察方位角（度，0=+x, 90=+y）
+//   fov  —— 视场角；model —— 要加载的模型键（默认 Campus）
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => q.has(k) ? +q.get(k) : d;
+const X = num('x', 0), Y = num('y', 0), H = num('h', 1.7), D = num('d', 8);
+const A = num('a', 135) * Math.PI / 180, FOV = num('fov', 50), MODEL = q.get('model') || 'Campus';
+
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('s'), antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdde6ee);
+scene.add(new THREE.HemisphereLight(0xf9fbff, 0xc4c1ba, 1.86));
+const sun = new THREE.DirectionalLight(0xfffbf4, 2.68);
+sun.position.set(-133, 222, 140); scene.add(sun);
+
+const cam = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 2600);
+const tx = X, tz = -Y;                       // three 地面坐标（z 取反）
+cam.position.set(tx + Math.cos(A) * D, H + 1.2, tz + Math.sin(A) * D);
+cam.lookAt(tx, H * 0.55, tz);
+
+const gltf = await new GLTFLoader().parseAsync(await (await fetch(`/models/${MODEL}.glb`)).arrayBuffer(), '');
+scene.add(gltf.scene);
+renderer.render(scene, cam);
+document.body.dataset.ready = '1';
+</script>

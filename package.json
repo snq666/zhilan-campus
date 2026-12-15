@@ -7,7 +7,9 @@
     "previews": "node src/render-previews.mjs",
     "geometry": "node src/render-models.mjs",
     "routes": "node src/prepare-routes.mjs && python src/route_test.py",
-    "check:rebuild": "node src/verify-rebuild.mjs"
+    "check:rebuild": "node src/verify-rebuild.mjs",
+    "street": "node tools/build-street.mjs",
+    "serve": "node tools/serve.mjs"
   },
   "dependencies": {
     "three": "0.180.0",

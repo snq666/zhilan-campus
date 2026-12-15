@@ -56,6 +56,25 @@ npm run build
 
 `src/pack.cjs`是可移植的现用打包器，读models、previews、routes和拟合相机参数。`src/provenance/pack.cjs`为原版组装脚本。现用打包器采用相同资源顺序、gzip等级、esbuild配置和发布时换行整理；已验证生成的index.html与原发布页面逐字节一致。可设置 `ZHILAN_HTML_OUTPUT` 输出到其他文件做比较。
 
+## 街景道具（树 / 路灯 / 坐凳）
+
+`tools/build-street.mjs` 改写 `src/Campus.sculta` 里的场地道具，其余部分不动：
+
+```sh
+node tools/build-street.mjs          # 生成并写入 src/Campus.sculta（备份到 build/Campus.sculta.bak）
+cd src && node export.mjs Campus model && cd ..   # 重导 src/Campus.glb
+cp src/Campus.glb models/Campus.glb
+node src/render-previews.mjs Campus  # 更新 iso 预览图
+node src/pack.cjs                    # 重新组装 index.html
+```
+
+- 行道树：原场景是 2141 条实例（443 棵，锥 + 球）。改成 4 个 CSG 并集变体 `streettree0..3`（每个约 34 m³、单网格），再用 `inst()` 复用；变体按坐标哈希分配。
+- 路灯：现场本来没有路灯。脚本从 `31 场地/道路与铺装` 里读沥青矩形（颜色 `m64696c`），沿每条路的两条长边每 24m 站一盏，落在人行道内（沥青外 0.6m），遇树 1.8m 内跳过。
+- 坐凳：同样读人行道矩形（`mcbc0ad`），在内侧 1.5m 处放，椅面朝步道，按朝向分成 4 个变体复用。
+- 组名保持 viewer 的图层正则可识别：`32 场地/行道树`→trees，`31 场地/路灯`、`31 场地/坐凳`→land（`/场地|市政/`）。改名会让图层开关失效。
+- 近景核对：`node tools/serve.mjs` 后打开 `tools/probe.html?x=-64.1&y=-6&h=1.7&d=26&a=90&fov=56`（`x,y` 为 Sculta 平面坐标，`h` 机位高、`d` 距离、`a` 方位角）。
+- 注意：改了 `Campus` 之后 `npm run check:rebuild` 不再逐字节相等（这是预期的），其余 45 个模型仍应通过。
+
 ## 原始筛选规则
 
 `src/provenance/detail.py`保留生成各局部场景的原规则。它是来源记录，不是本维护包的参数化全校构造入口；可直接编辑和导出已提供的Sculta场景。以下匹配发生在组装后的Python部件全路径上，使用 `startswith`：
