@@ -249,7 +249,7 @@ function tryMove(dx,dz){
   const g=groundAt(nx,nz,player.y+STEP,STEP);
   if(g===null||g>player.y+STEP)continue;
   player.x=nx;player.z=nz;
-  if(g>player.y){player.y=g;vy=0;grounded=true}
+  if(g>player.y&&g-player.y<=.32){player.y=g;vy=0;grounded=true}
  }
 }
 function stepWalk(dt){
