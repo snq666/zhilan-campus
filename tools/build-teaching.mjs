@@ -220,7 +220,7 @@ function buildBar(yBase, tag, rooms, zOuter, zInner, dir, fIdx) {
   }
 
   // 走廊地面 + 朝中庭一侧的墙与窗
-  box(x2 - x1, CORRIDOR, 0.06, (x1 + x2) / 2, zInner + dir * CORRIDOR / 2, yBase + 0.03, `${g}/走廊地面`, MAT.floor);
+  box(RING.eastOuter - RING.westOuter, CORRIDOR, 0.06, (RING.eastOuter + RING.westOuter) / 2, zInner + dir * CORRIDOR / 2, yBase + 0.03, `${g}/走廊地面`, MAT.floor);
   windowWallX(x1, x2, zInner, yBase, `${g}/走廊内侧墙`);
 }
 
@@ -228,7 +228,7 @@ function buildBar(yBase, tag, rooms, zOuter, zInner, dir, fIdx) {
 function buildLink(yBase, tag, xOuter, xInner, z1, z2) {
   const g = `教学楼内装/${tag}`;
   const xc = (xOuter + xInner) / 2, w = Math.abs(xOuter - xInner);
-  box(w, Math.abs(z2 - z1), 0.06, xc, (z1 + z2) / 2, yBase + 0.03, `${g}/楼地面`, MAT.floor);
+  box(w, RING.southInner + CORRIDOR - (RING.northInner - CORRIDOR), 0.06, xc, (RING.northInner - CORRIDOR + RING.southInner + CORRIDOR) / 2, yBase + 0.03, `${g}/楼地面`, MAT.floor);
   windowWallZ(z1, z2, xInner, yBase, `${g}/内侧墙`);
 }
 
@@ -246,4 +246,29 @@ for (let f = 0; f < FLOORS.length; f++) {
 }
 
 writeFileSync('src/Teaching.sculta', 'units("m")\n' + out.join('\n') + '\n');
+
+// ── 通行补丁数据：交给 tools/bake-walk.mjs 在碰撞栅格里开洞/铺坡道 ────────────
+// 外壳自带的墙会横穿新走廊，纯靠几何无法保证连通，所以这里把该走的位置显式列出来。
+const OPEN = {lanes: [], doors: [], stairs: []};
+const zNorthFace = RING.northInner - CORRIDOR;   // 3.2
+const zSouthFace = RING.southInner + CORRIDOR;   // 47.8
+for (let f = 0; f < FLOORS.length; f++) {
+  const y = FLOORS[f] + 0.07;
+  OPEN.lanes.push({x1: RING.westOuter, x2: RING.eastOuter, z1: zNorthFace, z2: RING.northInner, y});
+  OPEN.lanes.push({x1: RING.westOuter, x2: RING.eastOuter, z1: RING.southInner, z2: zSouthFace, y});
+  OPEN.lanes.push({x1: RING.westOuter, x2: RING.westInner, z1: zNorthFace, z2: zSouthFace, y});
+  OPEN.lanes.push({x1: RING.eastInner, x2: RING.eastOuter, z1: zNorthFace, z2: zSouthFace, y});
+  for (const r of northRooms) if (r.type !== 'STAIR') OPEN.doors.push({x1: r.cx - 0.68, x2: r.cx + 0.68, z1: zNorthFace - 0.55, z2: zNorthFace + 0.55, y});
+  for (const r of southRooms) if (r.type !== 'STAIR') OPEN.doors.push({x1: r.cx - 0.68, x2: r.cx + 0.68, z1: zSouthFace - 0.55, z2: zSouthFace + 0.55, y});
+  const st = southRooms.find((r) => r.type === 'STAIR');
+  if (st) {
+    const y2 = (FLOORS[f + 1] ?? FLOORS[f] + 3.55) + 0.07;
+    for (const xc of [st.cx - 3.4, st.cx, st.cx + 3.4]) {
+      OPEN.stairs.push({x0: xc - 1.15, x1: xc + 1.15, z0: zSouthFace, z1: zSouthFace + 5.6, y0: y, y1: y2});
+    }
+  }
+}
+writeFileSync('src/teaching-openings.json', JSON.stringify(OPEN));
+console.log(`通行补丁数据：走廊 ${OPEN.lanes.length} 段, 门洞 ${OPEN.doors.length} 个, 楼梯 ${OPEN.stairs.length} 跑`);
+
 console.log(`Teaching.sculta: ${out.length} 条语句, ${FLOORS.length} 层, 北栋 ${northRooms.length} 段, 南栋 ${southRooms.length} 段`);

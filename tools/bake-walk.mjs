@@ -7,6 +7,7 @@
 //   b  = Uint8 每格 1 表示被墙/立面占据（胶囊半径内有一格为 1 就过不去）
 import {readFileSync, writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
+import {applyTeachingPass} from './teaching-pass.mjs';
 import {GLTFLoader} from '../node_modules/three/examples/jsm/loaders/GLTFLoader.js';
 
 const RES = Number(process.argv[2] || 0.5);
@@ -195,6 +196,9 @@ for (let i = 0; i < cells.length; i++) {
 }
 const hq = Int16Array.from(hs);
 
+// 教学楼走廊/门洞/楼梯的通行补丁（必须在墙区间打包之前调用）
+applyTeachingPass({cells, walls, nx, nz, minX, minZ, RES});
+
 // 墙区间：重叠合并后编码成 (y0,y1) 对
 const woff = new Uint32Array(nx * nz + 1);
 const ws = [];
@@ -216,6 +220,7 @@ for (let i = 0; i < walls.length; i++) {
   woff[i + 1] = ws.length / 2;
 }
 const wq = Int16Array.from(ws.map((v) => Math.max(-32767, Math.min(32767, Math.round(v * 100)))));
+// 教学楼走廊/门洞/楼梯的通行补丁
 const gz = (arr) => gzipSync(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), {level: 9}).toString('base64');
 const out = {
   res: RES, x0: +minX.toFixed(2), z0: +minZ.toFixed(2), nx, nz,
