@@ -10,8 +10,16 @@ import {gzipSync} from 'node:zlib';
 import {GLTFLoader} from '../node_modules/three/examples/jsm/loaders/GLTFLoader.js';
 
 const RES = Number(process.argv[2] || 0.5);
-const glb = readFileSync('models/Campus.glb');
-const gltf = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+// 主模型 + 附加模型（教学楼内部结构也参与碰撞烘焙）
+const MODELS = ['Campus', ...(process.argv[3] ? process.argv[3].split(',') : ['Teaching'])];
+const gltf = {scene: new (await import('../node_modules/three/build/three.module.js')).Group()};
+for (const name of MODELS) {
+  const glb = readFileSync('models/' + name + '.glb');
+  const g = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+  g.scene.updateMatrixWorld(true);
+  gltf.scene.add(g.scene);
+  console.log('烘焙来源：' + name);
+}
 gltf.scene.updateMatrixWorld(true);
 
 const meshes = [];

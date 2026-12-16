@@ -315,7 +315,8 @@ async function read(name){
  if(!cache.has(name))cache.set(name,(async()=>{
   const open=async n=>(await new GLTFLoader().parseAsync(await attach(n).blob.arrayBuffer(),'')).scene;
   const g=await open(name);
-  if(name==='Campus'&&assets.Trees)g.add(await open('Trees'));   // 卡片树是独立资产，并进本部根节点，图层仍按节点名判定
+  if(name==='Campus'&&assets.Trees)g.add(await open('Trees'));
+  if(name==='Campus'&&assets.Teaching)g.add(await open('Teaching'));  // 教学楼内部结构（新建）   // 卡片树是独立资产，并进本部根节点，图层仍按节点名判定
   g.updateMatrixWorld(true);
   const buckets=new Map,seen=new Map,texb=new Map;
   g.traverse(m=>{
@@ -578,4 +579,7 @@ function openView(){
 
 }
 addEventListener('hashchange',openView);openView();
+
+// 直接双击打开（没有 hash）时默认进第一视角：落在内院，正对主楼
+if(!location.hash)setTimeout(()=>{if(renderer&&mode!=='walk')setMode('walk')},60);
 

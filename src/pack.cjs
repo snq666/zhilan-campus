@@ -7,7 +7,7 @@ const js=build.buildSync({absWorkingDir:source,
  nodePaths:(process.env.NODE_PATH||'').split(path.delimiter).filter(Boolean),entryPoints:['viewer.js'],bundle:true,format:'iife',write:false,minify:true,legalComments:'inline',target:'es2020'
 }).outputFiles[0].text;
 const assets={},pics={};
-for(const a of ['FourStairs','RearStairs','Campus','Trees','Block','North','Gate','Annex','Tablet','Route','Circuit','DiningOpen','StudyOpen','ShopOpen','Gallery','Dining'])
+for(const a of ['FourStairs','RearStairs','Campus','Trees','Teaching','Block','North','Gate','Annex','Tablet','Route','Circuit','DiningOpen','StudyOpen','ShopOpen','Gallery','Dining'])
  assets[a]=z.gzipSync(fs.readFileSync(path.join(root,'models',a+'.glb')),{level:7}).toString('base64');
 const previewRows=JSON.parse(text('preview-map.json'));
 const picOrder=['FourStairs','RearStairs','Campus','Pond','Poet','Yard','North','Court','Block','Bridges','West','Office','Library','Chengyun','Gym','Gate','GateIso','Fold','Soffit','Emblem','Title','Annex','Tablet','Water','Pavilion','Dorm','Track','Main','Plan','Route','StudyOpen','Dining','DiningOpen','Gallery','ShopOpen','Bridge','Stairs','Corridor','Circuit','Stand','NorthCourt','Auxiliary'];
