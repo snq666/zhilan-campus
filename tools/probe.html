@@ -32,11 +32,27 @@ sun.position.set(-133, 222, 140); scene.add(sun);
 
 const cam = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 2600);
 const tx = X, tz = -Y;                       // three 地面坐标（z 取反）
-cam.position.set(tx + Math.cos(A) * D, H + 1.2, tz + Math.sin(A) * D);
-cam.lookAt(tx, H * 0.55, tz);
+if (q.has('top')) {                          // top=1：正俯视，用来对平面图
+  cam.up.set(0, 0, -1);
+  cam.position.set(tx, H, tz);
+  cam.lookAt(tx, 0, tz);
+} else if (q.has('flat')) {                  // flat=1：站在 (x,z) 高 H，朝方位角 a 平视
+  cam.position.set(tx, H, tz);
+  cam.lookAt(tx + Math.cos(A) * 12, H, tz + Math.sin(A) * 12);
+} else {
+  cam.position.set(tx + Math.cos(A) * D, H + 1.2, tz + Math.sin(A) * D);
+  cam.lookAt(tx, H * 0.55, tz);
+}
 
 const gltf = await new GLTFLoader().parseAsync(await (await fetch(`/models/${MODEL}.glb`)).arrayBuffer(), '');
 scene.add(gltf.scene);
+const ALSO = q.get('also');
+if (ALSO) {
+  for (const key of ALSO.split(',')) {
+    const g2 = await new GLTFLoader().parseAsync(await (await fetch(`/models/${key}.glb`)).arrayBuffer(), '');
+    scene.add(g2.scene);
+  }
+}
 renderer.render(scene, cam);
 document.body.dataset.ready = '1';
 </script>
