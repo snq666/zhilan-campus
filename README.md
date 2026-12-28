@@ -1,44 +1,66 @@
-# 常德芷兰实验学校 · 本部三维漫游
+# 芷兰教学楼
 
-开发仓：[snq666/zhilan-campus](https://github.com/snq666/zhilan-campus) · 在线漫游：[snq666.github.io/zhilan-campus](https://snq666.github.io/zhilan-campus/)
+常德芷兰实验学校教学楼的第一人称三维漫游，基于 Three.js r160。非官方学习项目，空间布置和尺寸为近似还原，不是测绘图。
 
-维护材料现已补齐：[复建说明](MAINTENANCE.md)、[Block原场景](src/Block.sculta)、[路线生成与校核](src/route_test.py)、[预览映射](src/preview-map.json)、[模型与源码索引](src/model-map.json)。安装使用 `npm ci`，网页打包使用 `npm run build`。
+## 运行
 
-[打开漫游](https://zht0711.github.io/zhilan-campus/) · [四角楼内梯](https://zht0711.github.io/zhilan-campus/#stairs) · [后部内梯](https://zht0711.github.io/zhilan-campus/#rearstairs) · [文化长廊](https://zht0711.github.io/zhilan-campus/#culture) · [体育馆](https://zht0711.github.io/zhilan-campus/#glass) · [食堂](https://zht0711.github.io/zhilan-campus/#doors)
+- 只看场景：直接用支持 WebGL 的浏览器打开根目录 `index.html`，无需联网或安装依赖。建议启用硬件加速。
+- 开发、体验留言墙和「我的芷兰」：安装 Node.js 24 或更高版本，在仓库根目录执行：
 
-非官方学习与展示模型，基于照片和航拍估配。部分区域缺少测绘资料，门组数量、宿舍楼位、楼层与题字仍待核实。
-
-页面含69个视角。拖动旋转，滚轮缩放，按H收起控件，按0回到全景。下载index.html可离线浏览。三维不可用时自动切换到图集。
-
-本轮按现场说明补齐主楼内部四角楼梯，并提供开顶与近看机位。四角数量已确认；梯井位置、首跑朝向和尺寸仍按开间估配，公开资料未找到可核实的平面图。原室外两处大楼梯保留。西看台按典礼及军训照片调整两翼彩色座席、中央主席台及分段屋棚，食堂补取餐窗口和号码标牌。
-
-[资料与校准说明](SOURCES.md)。整校60,753件、4,453组原型通过Sculta严格闭合检查。路线抽检1,680处净空、7,374点落地通过；同组等接触未穷举，常规检查仍有674条相交提示。一比一目标尚未完成。
-
-- [整校模型](models/Campus.glb)与[分栋模型](models/)由Sculta导出，尺寸单位为米。
-- src/Campus.sculta是完整建模指令。安装支持Pipe和WASM会话接口的sculta-3d后，在src下运行node export.mjs Campus full Campus 2560 iso分批严格检查并导出。
-- src/viewer.js与template.html是网页源文件，发布页已内嵌Three.js、模型、预览与视角数据。仓库不包含原始照片。
-
-## 开发
-
-从「只看页面」到「能改这一套」需要的材料都在仓库里：
-
-| 想了解 | 看这里 |
-| --- | --- |
-| 整条构建链、坐标系、运行时结构、碰撞栅格格式 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| 41 个开发/诊断脚本的用途与用法 | [docs/TOOLS.md](docs/TOOLS.md) |
-| 环境、改动铁律、加视角/改模型的做法、已知的坑 | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| 每轮改动的由来与验收方式 | [MAINTENANCE.md](MAINTENANCE.md) |
-
-最短上手路径：
-
-```bash
-npm ci
-npm run build            # 由现有模型与源码重打包 index.html（确定性，逐字节可复现）
-npm run check:rebuild    # 46 个模型与 provenance 的 sha256 对照
-npm run serve            # 打开 127.0.0.1:8765
+```sh
+node tools/build.cjs
+node server/local.mjs
 ```
 
-第一视角（`V` 切换）的碰撞来自 `src/walk.json`，由 `node tools/bake-walk.mjs`
-从 `models/Campus.glb` 烘焙；改了模型就要重烘，否则会穿墙或上不了台阶。
-行道树是页面侧的 `models/Trees.glb`（442+ 实例），不在 `Campus.sculta` 内——
-Sculta 的 CSG 只接受闭合流形，卡片式叶片会被拒绝，原因见 ARCHITECTURE。
+打开 http://127.0.0.1:3000 ，用 Ctrl+C 停止。默认只监听本机，可设环境变量 PORT 改端口。以上两步也可用 `npm run build` 和 `npm start`。不需要安装第三方运行时依赖。
+
+WASD 移动，Shift 快走，拖动环视，空格跳跃及二段跳，1–7 切换楼层，R 复位。右下角进入沉浸模式，Esc 或触屏双击退出。
+
+## 从哪里改
+
+不要直接编辑生成的 index.html。修改源码后重新构建、刷新浏览器，提交时一并带上重新生成的文件。脚本按 tools/build.cjs 中的 order **顺序拼接，共享同一作用域**，不是独立 ES 模块。保留函数名中的数字后缀有助于定位不同阶段的逻辑。
+
+| 路径 | 内容 |
+| --- | --- |
+| src/page.html、style.css | 页面模板、控件与布局 |
+| src/core.js | 参数 schema、材质、构件、纹理加载 |
+| src/building.js | 平面规划、教室、课桌、教材和办公室 |
+| src/stairs.js、terrace.js | 楼梯、卫生间、阶梯教室、平台与出入口 |
+| src/grounds.js、landscape.js、figure.js | 首层、庭院、雕塑及环境 |
+| src/navigation.js | 世界构建、碰撞、行走和跳跃 |
+| src/render.js、community.js | 渲染、键鼠触屏、视角、沉浸模式与社区交互 |
+| assets/ | 构件源文件和 GLB、雕塑遮蔽数据、31 张书封 |
+| server/ | 本机 HTTP 入口、SQLite 建表及社区接口 |
+| tests/ | 构建一致性、社区和行走回归测试 |
+
+### 场景开发
+
+单位为米，Y 轴向上。标准层从二楼开始（索引 0，高度 0），一楼单独生成。修改房间轮廓时要同时核对 plan、firstFit、support、move、groundHeight 以及相关碰撞体。调整门时同时检查正面、侧面、两个方向及门槛高度。浏览器会保存旧参数，修改默认值后可用新浏览器配置测试。
+
+模型大部分由代码生成，不能仅靠一个 GLB 重建。替换书封时保持 assets/covers 的编号和 JPEG 格式，映射在 shelf79、guides80 中。构建器会内嵌图像与模型，不需要资源服务器。
+
+- 编辑 src/figure.js 改变雕塑顶点后，先运行 `node tools/bake.cjs` 重算 assets/ao.bin，另生成 figure-preview.glb，再重新构建。
+- assets/forms.sculta 是现有构件的编辑源，已有预编译的 assets/forms.glb。可选用 Sculta CLI 在 assets 目录执行 `sculta eval --scene --strict --out forms.glb --json forms.sculta`。tools/forms.cjs 是早期参数化生成器，运行会重写两个构件文件；已有手工修改时请直接编辑源模型，不要运行生成器。
+
+### 社区与测试
+
+首次启动自动创建 .local/campus.sqlite，初始不含留言或照片。两个浏览器窗口访问同一本地服务即可交互。撤回凭据保存在发布者浏览器里。此服务面向本机开发，不是开放式托管服务。请勿提交本地数据库、个人照片或密钥。
+
+```sh
+node tools/build.cjs --check
+node --test tests/community.test.mjs
+```
+
+测试使用内存数据库，覆盖发布、限流、点赞、回复、撤回和图片读取。可选浏览器回归测试（只需首次安装 Playwright）：
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node tests/walk.cjs
+```
+
+已有 Edge 时可以设置 BROWSER_CHANNEL=msedge 代替下载 Chromium。浏览器测试检查四楼平台两扇门的通行及邻墙阻挡。
+
+## 第三方材料
+
+Three.js 许可见 vendor/LICENSE，仅针对该库。书封等第三方素材权利归各自权利人所有，另行分发或使用前请核实授权。

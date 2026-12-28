@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>芷兰教学楼</title>
+<style>@@style@@</style></head>
+<body><div id="error">正在载入芷兰教学楼… 如果画面没有出现，请使用开启硬件加速的 Edge 或 Chrome 打开。</div>
+<div id="hud">
+<header style="display:none!important" class="panel"><svg viewBox="0 0 42 46" fill="none" stroke="#ade6fb" stroke-width="1.7" stroke-linecap="round"><path d="M20 42Q17 16 2 14Q4 34 20 42ZM21 40Q24 17 39 14Q38 32 21 40ZM20 32Q13 12 22 4Q28 16 20 32ZM9 41H33"/></svg><div><h1>常德芷兰实验学校</h1><span id="place"></span></div></header>
+<aside class="panel" id="mini" aria-label="切换楼层"><div id="floors"></div></aside>
+<div id="social92"><button class="panel" id="albumOpen" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 4-4 3 3 5-5 5 5"/></svg>我的芷兰</button><button class="panel" id="notesOpen" aria-haspopup="dialog"><svg class="paper88" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M6.5 2.5h11A3.5 3.5 0 0 1 21 6v8h-4.5a3 3 0 0 0-3 3v4.5h-7A3.5 3.5 0 0 1 3 18V6a3.5 3.5 0 0 1 3.5-3.5Z"/><path fill="#fff" d="M15 21v-4a1.5 1.5 0 0 1 1.5-1.5h4Z"/><path d="M7.4 8h9M7.4 11.8H13" stroke="#184153" stroke-width="1.6" stroke-linecap="round"/></svg>留言墙</button></div>
+<dialog id="notes87" aria-labelledby="noteTitle">
+<div class="flex"><b id="noteTitle"><svg class="paper88" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M6.5 2.5h11A3.5 3.5 0 0 1 21 6v8h-4.5a3 3 0 0 0-3 3v4.5h-7A3.5 3.5 0 0 1 3 18V6a3.5 3.5 0 0 1 3.5-3.5Z"/><path fill="#fff" d="M15 21v-4a1.5 1.5 0 0 1 1.5-1.5h4Z"/><path d="M7.4 8h9M7.4 11.8H13" stroke="#184153" stroke-width="1.6" stroke-linecap="round"/></svg>留言墙</b><button id="noteClose" aria-label="关闭"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+<div id="feed87" aria-live="polite"></div>
+<form id="post87">
+<textarea maxlength="180" placeholder="写下你想说的话…" aria-label="留言内容" required></textarea>
+<div class="flex"><span id="hint87" role="status"></span><button type="submit">发布</button></div>
+</form></dialog>
+<dialog id="album92" aria-labelledby="albumTitle">
+<div class="flex"><b id="albumTitle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 4-4 3 3 5-5 5 5"/></svg>我的芷兰</b><button id="albumClose" aria-label="关闭"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+<div id="albumFeed" aria-live="polite"></div>
+<form id="albumForm">
+<label id="pick92"><input type="file" accept="image/jpeg,image/png,image/webp" id="file92"><img id="thumb92" alt="预览" hidden><span id="choose92">＋ 选择照片</span></label><textarea maxlength="180" placeholder="写下你想说的话…" aria-label="照片说明或回复"></textarea>
+<div class="flex"><span id="albumHint" role="status"></span><button type="submit">发布</button></div>
+</form></dialog><dialog id="viewer92" aria-label="查看照片，点击关闭"><img alt="校园照片"></dialog>
+<button class="panel" id="chairKey" hidden><b>T</b><span id="chairLabel"></span></button><div id="classTools" class="panel" hidden><button id="cloth"><b>C</b><span id="shade"></span></button><button id="angle"><b>V</b><span id="low"></span></button><button id="seatsView" hidden><b>G</b>座位图</button><button id="save48"><b>P</b>拍照</button></div><div id="dot"></div><div id="notice"></div>
+<footer><span><kbd>WASD</kbd> 移动</span><span><kbd>Space</kbd> 跳跃 / 翻越 · 再按二段跳</span><span><kbd>Shift</kbd> 快走</span><span class="extra">拖动环视</span><button id="lock">锁定鼠标</button></footer>
+<button class="panel" id="clean92" title="Esc 或手机双击退出"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>沉浸模式</button><div id="buttons" hidden inert><button id="groundBtn">一楼图</button><button id="visit">看改动</button><button id="reset">复位</button><button id="tune">调尺寸</button><button id="fs">全屏</button></div>
+<div id="tour" class="panel" hidden><small>快速查看 · 直达场景</small></div><button id="windowKey" hidden>推窗</button><div id="joystick"><div id="knob"></div></div><button id="jump">跳跃</button>
+<div id="editor" class="panel" hidden><div class="flex"><h2>建筑尺寸</h2><button id="close">关闭</button></div><div id="fields"></div>
+<p>A 栋每排 8 组，首尾单座贴两侧墙、中间双座，前后 7 排，末排紧靠后墙，请走前门。B 栋为 8 排独立单座，净距从椅背算至蓝柜。按手绘关系估算，非实测。应用后同步更新 A 栋 2–7 楼、B 栋 2–6 楼、楼梯及碰撞范围，回到当前层的起点。修改保存在本机浏览器。</p>
+<div class="flex"><button id="defaults">默认值</button><button id="import">导入</button><input type="file" accept=".json" id="load" hidden><button id="save">导出</button><button id="apply">应用调整</button></div></div>
+</div>
+<dialog id="groundPlan" style="background:#f6f7f1;padding:0;border:0;border-radius:14px;max-width:96vw;overflow:hidden"><canvas style="display:block;width:min(95vw,124vh,1160px);height:auto;cursor:pointer" width="1800" height="1320" id="atlas"></canvas></dialog><dialog id="roster" aria-labelledby="rosterTitle">
+<div class="flex"><span id="rosterTitle"></span><button id="rosterBack">返回教室　×</button></div>
+<div class="caption">讲台方向 ↑</div><img id="seatsShot" alt="当前教室的俯视剖面"><div id="groupMarks"></div>
+</dialog>
+@@scripts@@
+</body></html>
