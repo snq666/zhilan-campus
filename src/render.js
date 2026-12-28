@@ -2,27 +2,34 @@ function render(){
  const lensAngle=leanOut==='photo'?48:lowView?57:73;
  if(camera.aspect>=1&&camera.fov!==lensAngle){camera.fov=lensAngle;camera.updateProjectionMatrix()}
 
- focusWC();focusStores();focusOffices();focusRooms();let head=y+dy+onStage()+wcStep()+(sitting?1.155:lowView?1.18:eye)+bob;
- head=Math.min(head,ceiling85());
- // Duck slightly through the open sash; ease back up beyond the frame.
- if(flight)head-=Math.max(0,head-flight.base-flight.limit)*clamp(flight.remaining/.45,0,1);
- 
- camera.position.set(x-(leanOut==='garden'?1.13:0),head,z+(leanOut==='rear'?-1.86:leanOut===true?.95:0));camera.rotation.set(pitch,-yaw,0,'YXZ');
- let fl=ground?-1:flight?clamp(Math.floor(y/H+.02),-1,5):level(),name=sector(),label=fl+name;
+ focusWC();focusStores();focusOffices();focusRooms();let head;
+ if(freeFly){
+  head=freeFly.y;
+ }else{
+  head=y+dy+onStage()+wcStep()+(sitting?1.155:lowView?1.18:eye)+bob;
+  head=Math.min(head,ceiling85());
+  // Duck slightly through the open sash; ease back up beyond the frame.
+  if(flight)head-=Math.max(0,head-flight.base-flight.limit)*clamp(flight.remaining/.45,0,1);
+ }
+ camera.position.set(freeFly?x:(x-(leanOut==='garden'?1.13:0)),head,freeFly?z:(z+(leanOut==='rear'?-1.86:leanOut===true?.95:0)));camera.rotation.set(pitch,-yaw,0,'YXZ');
+ let fl=freeFly?clamp(Math.round((freeFly.y-eye)/H),0,5):ground?-1:flight?clamp(Math.floor(y/H+.02),-1,5):level(),name=sector(),label=fl+name;
  if(atStairs()&&Math.abs(y/H-fl)>.1){let i=Math.floor(y/H)+2;name+=' · '+i+'–'+(i+1)+'F';label=fl+name}
  if(label!==lastText){$('place').textContent=name;for(let [i,b] of Array.from($('floors').children).entries())b.classList.toggle('on',i===fl+1);lastText=label}
- $('jump').textContent=jumpsUsed===1?'二段跳':'跳跃';updateWindowKey();updateTurf76();
+ $('jump').textContent=jumpsUsed===1?'二段跳':'跳跃';updateWindowKey();updateTurf76();updateFlyUI();
 reflectWC();photo48.start();dirty=false
 }
 function animate(t){
- let dt=Math.min(.12,(t-clock)/1e3);clock=t;
- animateSashes(dt);if($('editor').hidden&&!roster.open)step(dt);
- // No idle jitter or resolution switch. Multi-sampling with projection offsets
- // is reserved for export, where all samples complete before presentation.
- if(dirty)render();
+ const pf=perfMonitor;try{if(pf)pf.beginFrame(t)}catch{}
+ try{
+  let dt=Math.min(.12,(t-clock)/1e3);clock=t;
+  animateSashes(dt);if($('editor').hidden&&!roster.open)step(dt);
+  // No idle jitter or resolution switch. Multi-sampling with projection offsets
+  // is reserved for export, where all samples complete before presentation.
+  if(dirty)render();
+ }finally{try{if(pf)pf.endFrame(t)}catch{}}
  requestAnimationFrame(animate)
 }
-function floorTo(i){sitting=null;
+function floorTo(i){sitting=null;if(freeFly){freeFly=null;clearFlyInputs();updateFlyUI(true)}
  if(inOffice()?.west&&i<5){
   const r=offices.find(o=>o.west&&o.fl===i);stop();ground=i<0;
   x=r.dx;z=BT-1.55;y=r.y;yaw=-.52;pitch=-.18;dy=v=bob=jumpsUsed=0;dirty=true;return
@@ -47,7 +54,16 @@ canvas.onlostpointercapture=()=>drag=null;
 let joy=$('joystick');
 joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);joy.onpointermove(e)};
 joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect();ax=(e.clientX-r.left-r.width/2)/39;az=-(e.clientY-r.top-r.height/2)/39;let norm=Math.max(1,Math.hypot(ax,az));ax/=norm;az/=norm;$('knob').style.transform='translate('+ax*31+'px,'+(-az*31)+'px)'};
-joy.onlostpointercapture=()=>{ax=az=0;$('knob').style.transform='none'};$('jump').onpointerdown=jump;
+const endJoy=()=>{ax=az=0;$('knob').style.transform='none'};
+joy.onlostpointercapture=endJoy;joy.onpointerup=endJoy;joy.onpointercancel=endJoy;$('jump').onpointerdown=jump;
+function bindFlightBtn(id,key){
+ const b=$(id);if(!b)return;
+ const down=e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch{};flyInput[key]=true;b.classList.add('active');dirty=true;updateFlyUI(true)};
+ const up=e=>{e.preventDefault?.();e.stopPropagation();flyInput[key]=false;b.classList.remove('active');try{if(b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId)}catch{};dirty=true;updateFlyUI(true)};
+ b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
+}
+bindFlightBtn('flyUp','up');bindFlightBtn('flyDown','down');bindFlightBtn('flyBoost','boost');
+$('flightToggle').onclick=()=>toggleFreeFly();
 // Render the actual furniture with the ceiling and upper walls clipped away.
 const roster=$('roster');
 function seatOverview(){
@@ -77,14 +93,16 @@ addEventListener('keydown',e=>{
  if(roster.open){if(e.code==='KeyG'&&!e.repeat)roster.close();return}
  if(e.code==='KeyG'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&$('editor').hidden&&!e.repeat){seatOverview();return}
 
- if(e.code==='Escape'){$('editor').hidden=true;$('tour').hidden=true}if(!$('editor').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code==='Space'||e.code.startsWith('Arrow')||/^Key[WASDERFMH]$/.test(e.code))e.preventDefault();
+ if(e.code==='Escape'){$('editor').hidden=true;$('tour').hidden=true}
+ if(!$('editor').hidden||e.metaKey||e.altKey)return;
+ if(e.ctrlKey&&!freeFly)return;
+ if(e.code==='Space'||e.code.startsWith('Arrow')||/^Key[WASDERFMH]$/.test(e.code)||e.code==='ControlLeft'||e.code==='ControlRight')e.preventDefault();
  if(e.repeat||(e.code==='Space'&&keys.has('Space')))return;keys.add(e.code);
- if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)capture48();if(e.code==='KeyQ')toggleSeat();if(e.code==='KeyT')toggleChairs();if(e.code==='KeyC')curtain();if(e.code==='KeyV'&&inClass()){lowView=!lowView;dirty=true}if(e.code==='KeyE')slideWindow();if(e.code==='Space')jump();if(e.code==='KeyR')spawn();if(e.code==='KeyF')toggleFull();if(e.code==='KeyM'){$('mini').hidden=!$('mini').hidden;dirty=true}
+ if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)capture48();if(e.code==='KeyQ')toggleSeat();if(e.code==='KeyT')toggleChairs();if(e.code==='KeyC')curtain();if(e.code==='KeyV'&&inClass()){lowView=!lowView;dirty=true}if(e.code==='KeyE')slideWindow();if(e.code==='Space')jump();if(e.code==='KeyR')spawn();if(e.code==='KeyF'){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)toggleFreeFly()}if(e.code==='KeyM'){$('mini').hidden=!$('mini').hidden;dirty=true}
  if(e.code==='KeyH')clean92(true);
  if(/^Digit[1-7]$/.test(e.code))floorTo(+e.code[5]-2)
 });
-addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',stop);
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 function fields(obj){
  $('fields').replaceChildren();
  for(let k of Object.keys(schema)){let [text,start,min,max,inc]=schema[k],l=document.createElement('label'),o=document.createElement('output'),i=document.createElement('input');i.type='range';i.min=min;i.max=max;i.step=inc;i.value=obj[k];i.id='num_'+k;l.textContent=text;l.append(o,i);i.oninput=()=>o.value=k==='seats'?i.value+' 座':(+i.value).toFixed(k==='gap'?4:2)+' m';i.oninput();$('fields').append(l)}
@@ -99,7 +117,7 @@ $('load').onchange=async e=>{
 function settings(){return Object.fromEntries(Object.keys(schema).map(k=>[k,+$('num_'+k).value]))}
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(settings(),null,2)],{type:'application/json'}));a.download='Zhilan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 $('apply').onclick=()=>{let annexBefore=auditorium()?.fl??(!ground&&level()===2&&inAnnex(x,z)?2:null),wcBefore=inWC(),i=level(),old=inOffice(),roomBefore=inClass()?.id,u=old?(x-old.c)*old.dir:0,t=old?(old.front-z)*old.dir:0;
- cfg=settings();$('editor').hidden=true;build();photo48.prewarm();
+ cfg=settings();$('editor').hidden=true;photo48.cancelEnhance();cancelBuildDetails();build();startBuildDetails();
  if(old){
   const r=offices.find(q=>q.fl===old.fl&&q.which===old.which&&q.building===old.building);
   stop();y=r.y;jumpsUsed=dy=v=bob=0;dirty=true;
@@ -316,7 +334,7 @@ function bay50(){return (AZ-BS)/Math.round((AZ-BS)/3.8)}
 spots.push(['西侧 · 林荫道',()=>down(-(first.moat.C+first.moat.E)/2,28,-.54,.21)],['B 栋 · 阶梯教室旁办公室',()=>{const q=officeView('阶梯教室旁',1.54,1.48,-.18,-.08);q[2]=0;return q}]);
 spots.push(['一楼 · A 栋文化长廊',()=>down(-gapEdge+.89,benchZ-1.17,-PI/2+.12,-.07)]);
 function down(X,Z,A,P){ground=true;return [X,Z,groundHeight(X,Z),A,P]}
-function visit(i){sitting=null;flight=null;ground=false;stop();leanOut=i===153?'rear':i===143?'garden':i===137?'photo':i===55;lowView=i===94||i===95||i>=103&&i<107;[x,z,y,yaw,pitch]=spots[i][1]();jumpsUsed=v=dy=bob=0;dirty=true;tour.hidden=true;canvas.focus({preventScroll:true})}
+function visit(i){sitting=null;flight=null;freeFly=null;ground=false;stop();updateFlyUI(true);leanOut=i===153?'rear':i===143?'garden':i===137?'photo':i===55;lowView=i===94||i===95||i>=103&&i<107;[x,z,y,yaw,pitch]=spots[i][1]();jumpsUsed=v=dy=bob=0;dirty=true;tour.hidden=true;canvas.focus({preventScroll:true})}
 [spots.length-3,spots.length-2,spots.length-1,spots.length-4,185,186,187,188,189,190,191,192,193,194,172,173,174,175,176,177,178,179,180,181,182,183,184,167,168,169,170,171,165,166,156,155,157,158,159,160,161,162,163,164,145,146,149,148,147,152,153,151,154,150,136,137,140,125,138,139,141,142,143,144,134,135,132,133,103,104,0,106,117,107,110,115,114,131,122,118,116,120,119,129,127,130,128,126,124,123,79,113,121,108,109,111,112,105,101,102,99,100,90,92,96,97,98,94,95,93,83,91,78,82,84,86,87,88,89,8,80,81,85,77,76,71,72,73,74,75,65,66,67,68,69,70,58,59,60,61,62,63,64,50,46,57,51,52,53,54,55,56,47,48,42,43,44,45,49,41,40,34,39,35,33,32,38,36,37,29,30,31,28,1,26,27,2,23,24,25,...Array.from({length:20},(_,j)=>j+3).filter(i=>i!==8)].forEach((i,pos)=>{let b=document.createElement('button');b.innerHTML='<b>'+String(pos+1).padStart(2,'0')+'</b>'+spots[i][0];b.onclick=()=>visit(i);tour.append(b)});
 
 // Live atlas: use coordinates of the built storey, not a separate drawing.
@@ -336,7 +354,7 @@ function drawAtlas(){
  }
  const label=(str,x,y,size=21,color=ink)=>txt(str,cx+x*m,cy+y*m,size,color);
  function mark(a,b,c,d,fn){nav.push({a:Math.min(a,b),b:Math.max(a,b),c:Math.min(c,d),d:Math.max(c,d),fn})}
- function go(X,Z,A=0,up=false){sitting=null;flight=null;ground=!up;stop();lowView=false;x=X;z=Z;y=up?0:groundHeight(X,Z);yaw=A;pitch=-.13;jumpsUsed=v=dy=bob=0;dirty=true}
+ function go(X,Z,A=0,up=false){sitting=null;flight=null;freeFly=null;ground=!up;stop();updateFlyUI(true);lowView=false;x=X;z=Z;y=up?0:groundHeight(X,Z);yaw=A;pitch=-.13;jumpsUsed=v=dy=bob=0;dirty=true}
  rec(0,0,1800,1320,'#f6f8f4');
  for(let i=-30;i<31;i++){
   rec(cx+i*m*2,113,1,1105,'#e7edea');rec(0,cy+i*m*2,1800,1,'#e7edea')
@@ -454,16 +472,12 @@ function drawAtlas(){
 }
 $('groundBtn').onclick=()=>{stop();tour.hidden=true;$('editor').hidden=true;drawAtlas();floorSheet.showModal()};
 floorSheet.onclick=e=>{if(e.target===floorSheet)floorSheet.close()};
-photo48.prewarm();
-const warmed50=new Set();
-world.traverse(o=>{const t=o.material?.map;if(t?.isCanvasTexture&&!warmed50.has(t)){renderer.initTexture(t);warmed50.add(t)}});
-for(let i of [0,3,103,104,79]){visit(i);render()}
-// Stage unvisited bearings and B204 in the same render path as the initial view.
-const staged50=[];
-world.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;staged50.push(o)}});
-try{
- visit(103);lowView=false;x=10.1;z=BT-3;y=sidePlan().h;yaw=PI-.23;pitch=-.18;render()
-}finally{for(let o of staged50)o.frustumCulled=true}
-visit(116);render();
-const gl50=renderer.getContext();
-gl50.readPixels(0,0,1,1,gl50.RGBA,gl50.UNSIGNED_BYTE,new Uint8Array(4));$('error').hidden=true;requestAnimationFrame(animate);
+visit(116);
+photo48.prepareBase();
+dirty=true;
+render();
+try{window.__zlMark&&window.__zlMark('first-render')}catch{}
+try{window.__zlBoot&&window.__zlBoot.ready()}catch{}
+try{window.__zlMark&&window.__zlMark('enter')}catch{}
+requestAnimationFrame(animate);
+startBuildDetails();

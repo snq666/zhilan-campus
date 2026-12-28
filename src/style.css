@@ -110,3 +110,58 @@ body.clean92 #view{cursor:none}
  #classTools,#chairKey{top:56px}
 }
 @media(max-height:480px){#albumForm textarea{height:40px}#album92[open]{gap:4px;padding:10px}#pick92 img{height:26px}}
+
+html[data-quality="low"] .panel,html[data-quality="low"] footer,html[data-quality="low"] #buttons,html[data-quality="low"] #notice{backdrop-filter:none;background:rgba(9,34,51,.93)}
+html[data-quality="low"] #groundPlan::backdrop,html[data-quality="low"] #roster::backdrop{backdrop-filter:none}
+@media(max-width:790px),(pointer:coarse){.panel,footer,#buttons,#notice{backdrop-filter:none;background:rgba(9,34,51,.93)}#groundPlan::backdrop,#roster::backdrop{backdrop-filter:none}}
+
+/* Free flight HUD & controls */
+#flightHud{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:7px 14px;display:flex;gap:12px;align-items:center;font-size:12px;letter-spacing:.03em;pointer-events:none;white-space:nowrap;color:#e9f8ff}
+#flightHud span{display:inline-block}
+#flightMode{font-weight:600;color:#c9f2ff}
+body.flying #flightMode{color:#ffe39a}
+#flightToggle{position:absolute;right:24px;bottom:72px;height:42px;padding:0 14px;border-radius:24px;background:#102b3be8;border:1px solid #ffffff40;font-size:13px;font-weight:600;color:#f8fcff;pointer-events:auto}
+#flightToggle:hover{background:#214856}
+body.flying #flightToggle{background:#2b6b7a;border-color:#ffffff70}
+#flyPad{position:absolute;right:24px;bottom:124px;display:flex;flex-direction:column;gap:6px;padding:5px;pointer-events:none}
+.flybtn{width:48px;height:48px;border-radius:50%;background:#143447e6;border:1px solid #fff8;color:#fff;font-size:12px;font-weight:600;padding:0;pointer-events:auto;display:grid;place-items:center;touch-action:none}
+.flybtn.active,.flybtn:active{background:#2e7f92;border-color:#c9f2ff}
+@media(max-width:790px),(pointer:coarse){
+ #flightHud{top:auto;left:max(12px,env(safe-area-inset-left));bottom:150px;transform:none;padding:6px 10px;font-size:11px;flex-direction:column;align-items:flex-start;gap:2px;max-width:170px}
+ #flightToggle{right:max(24px,env(safe-area-inset-right));bottom:152px;height:38px;padding:0 11px;font-size:12px}
+ #flyPad{right:max(24px,env(safe-area-inset-right));bottom:196px;padding:4px;gap:5px}
+ .flybtn{width:42px;height:42px;font-size:11px}
+}
+@media(max-height:480px){#flightHud{bottom:120px}#flightToggle{bottom:132px}#flyPad{bottom:176px}}
+/* Performance monitor */
+#perfToggle{position:absolute;top:64px;right:max(14px,env(safe-area-inset-right));height:34px;padding:0 12px;border-radius:18px;background:#102b3be8;border:1px solid #ffffff40;color:#f8fcff;font-size:12px;pointer-events:auto;z-index:50}
+#perfHud{position:absolute;top:106px;right:max(14px,env(safe-area-inset-right));width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 150px);overflow:auto;padding:10px 12px;background:#102b3bf2;border:1px solid #ffffff40;border-radius:14px;color:#eaf8ff;font-size:12px;pointer-events:auto;touch-action:pan-y;z-index:50;box-shadow:0 8px 28px #00192666}
+#perfHud .perf-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#perfHud .perf-head button{font-size:11px;padding:4px 8px;background:#ffffff18;border-radius:6px}
+#perfStatus{color:#b8e6f0;margin:4px 0 8px;min-height:16px}
+.perf-grid{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-bottom:8px}
+.perf-grid b{font-family:Consolas,monospace;font-weight:600;text-align:right}
+.perf-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.perf-actions button{font-size:11px;padding:5px 8px;background:#1d4b60;border:1px solid #ffffff35;border-radius:8px;color:#f2fcff}
+.perf-actions button:disabled{opacity:.45}
+#perfReport{max-height:180px;overflow:auto;background:#081c28;border:1px solid #ffffff26;border-radius:8px;padding:7px;font:11px/1.45 Consolas,monospace;white-space:pre;margin:6px 0}
+.perf-help{font-size:11px;line-height:1.5;color:#b7d8e6}
+.perf-help summary{cursor:pointer;color:#a8e8e6}
+@media(max-width:720px),(pointer:coarse){
+ #perfToggle{top:52px;right:max(9px,env(safe-area-inset-right));height:30px;padding:0 9px;font-size:11px}
+ #perfHud{top:88px;right:max(9px,env(safe-area-inset-right));max-height:calc(100dvh - 120px)}
+}
+@media(max-height:480px){#perfToggle{top:44px}#perfHud{top:78px}}
+
+
+/* loading / error overlay */
+#error{position:fixed;inset:0;z-index:1000;padding:0!important;color:#e9f7ff;background:radial-gradient(circle at 50% 35%,#1d4f68 0%,#0b2230 45%,#06121b 100%);display:flex;align-items:center;justify-content:center;text-align:center;user-select:none}
+.load-card{width:min(92vw,420px);padding:28px 24px 22px;border-radius:18px;background:#0d2b3bd9;border:1px solid #ffffff33;box-shadow:0 14px 50px #00121c88}
+.load-title{font-size:22px;font-weight:700;letter-spacing:2px;margin-bottom:14px;color:#eaf8ff}
+#loadStage{font-size:16px;margin:6px 0 8px;color:#bfe7f5}
+.load-detail{font-size:13px;line-height:1.6;color:#9cc4d4;min-height:20px;overflow-wrap:anywhere;max-height:42vh;overflow:auto;user-select:text}
+.load-actions{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.load-actions button{background:#2a6d86;color:#fff;padding:9px 16px;border-radius:10px;font-weight:600}
+.load-actions button:hover{background:#3587a6}
+#enhanceBadge{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:900;pointer-events:none;background:#0d2b3bcc;border:1px solid #ffffff40;border-radius:999px;padding:6px 14px;font-size:12px;color:#dff7ff;backdrop-filter:blur(8px);white-space:nowrap}
+@media(max-width:600px){#enhanceBadge{top:auto;bottom:200px;max-width:90vw;white-space:normal;text-align:center}.load-card{padding:22px 16px 18px}}
