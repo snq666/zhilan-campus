@@ -2,7 +2,7 @@
 
 > 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
 > 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 修改后 commit：见本报告末尾的版本说明（本地提交，未强推、未合并/部署到公网）
+> 修改后 commit：`3544179`（功能/合并提交；本报告更新随后单独提交。本地提交，未强推、未合并/部署到公网）
 > 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
 
 ## A. 版本信息
@@ -10,7 +10,7 @@
 - 同步前远程 `origin/main`：`81d5aa4`（实际远程状态，不是旧 ZIP 中的实现）。
 - 工作分支：`feat/mobile-performance-stability`。
 - 合并来源：`feat/stability-mobile-load`（旧本地渐进加载/性能监视/服务端加固分支，使用 `--allow-unrelated-histories` 合并并手工解决冲突）。
-- 修改后提交：提交后补记；本分支未推送、未创建 PR、未部署 `zhilan.bond`。
+- 修改后功能/合并提交：`3544179`；本分支未推送、未创建 PR、未部署 `zhilan.bond`。
 - 本地服务：既有进程 PID 46856（显式 `--host 0.0.0.0 --port 3000`）仍在运行，方便局域网访问；代码默认监听 `127.0.0.1`。
 
 ## B. 修改清单
@@ -84,7 +84,7 @@
 ## F. GitHub 交付
 
 - 原因：当前为合并后的本地独立分支，尚未向 `main`/`zhilan.bond` 推送或合并；等待确认后再提交 PR。
-- 本地分支：`feat/mobile-performance-stability`；功能/合并提交见 `git log`；报告更新会再提交一次并保持同一分支。
+- 本地分支：`feat/mobile-performance-stability`；功能/合并提交 `3544179`；本报告更新提交紧随其后在同一分支。
 
 ## 1. 加载流程图
 
