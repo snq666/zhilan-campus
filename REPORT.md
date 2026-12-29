@@ -2,7 +2,7 @@
 
 > 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
 > 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 修改后 commit：`3544179`（基础功能/合并提交）；审查修正提交：见文末“本轮代码审查修正”记录（本地提交，未强推、未合并/部署到公网）
+> 修改后 commit：`3544179`（基础功能/合并提交）；审查修正提交：`81a73a864c6835b9c13e8bb641ba6c059a87ff17`（父提交 `60eeea707792a4a74490cd9838d7de2d592f119b`；本地提交，未强推、未合并/部署到公网）
 > 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
 
 ## A. 版本信息
@@ -10,7 +10,7 @@
 - 同步前远程 `origin/main`：`81d5aa4`（实际远程状态，不是旧 ZIP 中的实现）。
 - 工作分支：`feat/mobile-performance-stability`。
 - 合并来源：`feat/stability-mobile-load`（旧本地渐进加载/性能监视/服务端加固分支，使用 `--allow-unrelated-histories` 合并并手工解决冲突）。
-- 修改后功能/合并提交：`3544179`；本分支未推送、未创建 PR、未部署 `zhilan.bond`。
+- 修改后功能/合并提交：`3544179`；审查修正提交：`81a73a86`（父提交 `60eeea70`）；本分支未推送、未创建 PR、未部署 `zhilan.bond`。
 - 本地服务：既有进程 PID 46856（显式 `--host 0.0.0.0 --port 3000`）仍在运行，方便局域网访问；代码默认监听 `127.0.0.1`。
 
 ## B. 修改清单
@@ -213,4 +213,5 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 3. **低画质抗锯齿**：`QS.low.aa` 改为 `false`；Canvas `antialias` 在 Renderer 创建时决定且三档均为 `false`；高档 MSAA 保留在 photo48 RenderTarget 的 `samples:4`，不尝试运行时修改 Renderer 初始化参数。
 4. **性能命名与口径**：面板明确区分 RAF FPS / RAF 帧耗时、实际渲染帧/秒、`renderer.render` 调用/秒、CPU Step、CPU Render、GPU Time；GPU Timer Query 只覆盖实际渲染帧，空闲帧不启动查询。
 5. **测试与可移植性**：`tests/runtime.test.mjs` 支持 `EDGE_PATH` / `CHROME_PATH` / `BROWSER_PATH` 与平台常见路径探测，启动失败输出明确原因，失败时附加浏览器 stderr 与控制台错误；补充默认关闭、开启采样、关闭恢复、重复开关不重复包装、空闲/失焦不误判、DPR 下限与低档 antialias 断言。
-6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；真实手机与手机 GPU 纹理闪烁/多指/IOS Safari 仍未实测，需按第 E 节路线在真机验证。
+6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；真实手机与手机 GPU 纹理闪烁/多指/iOS Safari 仍未实测，需按第 E 节路线在真机验证。
+7. **提交信息**：本轮代码/文档修正提交 `81a73a864c6835b9c13e8bb641ba6c059a87ff17`，父提交 `60eeea707792a4a74490cd9838d7de2d592f119b`；分支 `feat/mobile-performance-stability`。
