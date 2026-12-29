@@ -23,11 +23,12 @@ function resolveQuality(pref){
  return mem>=8&&cores>=8?'medium':'low';
 }
 const qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
-const QS=Q_LOW?{px:1,maxW:1280,aa:true,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
+const QS=Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
  :Q_MED?{px:1.5,maxW:1920,aa:false,shadow:2048,res:512,atlas:256,samples:0,ao:8,sky:8,room:10,bloom:10,warm:3,b204:true}
  :{px:2,maxW:2880,aa:false,shadow:4096,res:2048,atlas:1024,samples:4,ao:16,sky:16,room:12,bloom:20,warm:5,b204:true};
 document.documentElement.setAttribute('data-quality',quality);
 document.documentElement.setAttribute('data-quality-pref',qualityPref);
+const MIN_RENDER_PX=.75;
 let dynPxScale=1;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
@@ -58,7 +59,7 @@ function resize(){
   root.style.setProperty('--land-h',h+'px');
  }
  camera.aspect=w/h;camera.fov=w>=h?73:86;camera.updateProjectionMatrix();
- renderer.setPixelRatio(Math.max(.75,Math.min(QS.px*dynPxScale,devicePixelRatio||1,QS.maxW/w)));
+ renderer.setPixelRatio(Math.max(MIN_RENDER_PX,Math.min(QS.px*dynPxScale,devicePixelRatio||1,QS.maxW/w)));
  renderer.setSize(w,h,false);dirty=true
 }
 // Inverse of the clockwise rotation, for both look and movement.
@@ -75,25 +76,29 @@ const fill=new T.DirectionalLight(0xfff7ee,.21);fill.position.set(3,6,-4);scene.
 const dynQ=(()=>{
  const active=qualityPref==='auto';
  let scale=1,lastChange=0,windowStart=0,lastT=0,intervals=[];
- function setScale(v){v=clamp(Math.round(v*100)/100,.6,1);if(v===scale)return;scale=v;dynPxScale=scale;resize();lastChange=performance.now();try{window.__zlMark&&window.__zlMark('dyn-quality');}catch(e){}}
+ function setScale(v){v=clamp(Math.round(v*100)/100,MIN_RENDER_PX,1);if(v===scale)return;scale=v;dynPxScale=scale;resize();lastChange=performance.now();try{window.__zlMark&&window.__zlMark('dyn-quality');}catch(e){}}
  function reset(){intervals=[];windowStart=0;lastT=0}
  function tick(now,rendered){
-  if(!active||document.hidden)return;
-  if(!rendered)return;
+  if(!active||document.hidden){reset();return;}
+  // Only count consecutive frames that actually rendered; an idle RAF or a
+  // pause (blur/background) resets the baseline and requires re-warm-up.
+  if(!rendered){reset();return;}
   if(!lastT){lastT=now;windowStart=now;return;}
-  const dt=now-lastT;lastT=now;
-  if(dt>4&&dt<500)intervals.push(dt);
+  const dt=now-lastT;
+  if(!(dt>0)||dt>=500){reset();lastT=now;windowStart=now;return;}
+  lastT=now;
+  if(dt>4)intervals.push(dt);
   if(now-windowStart>=2500&&intervals.length>=30){
    const avg=intervals.reduce((a,b)=>a+b,0)/intervals.length;
    if(now-lastChange>=7000){
-    if(avg>23&&scale>.6)setScale(scale-.1);
+    if(avg>23&&scale>MIN_RENDER_PX)setScale(scale-.1);
     else if(avg<17.5&&scale<1&&now-lastChange>=10000)setScale(scale+.05);
    }
    intervals=[];windowStart=now;
   }
  }
- addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
- return {get active(){return active},get scale(){return scale},get dpr(){return renderer.getPixelRatio()},tick,reset,setScale};
+ addEventListener('blur',reset);addEventListener('pageshow',reset);document.addEventListener('visibilitychange',reset);
+ return {get active(){return active},get scale(){return scale},get minScale(){return MIN_RENDER_PX},get dpr(){return renderer.getPixelRatio()},get sampleCount(){return intervals.length},tick,reset,setScale};
 })();
 window.__zlDynQ=dynQ;
 {const qb=$('qualityBtn'),qn={auto:'自动',low:'省电',medium:'均衡',high:'高清'},nx={auto:'low',low:'medium',medium:'high',high:'auto'};

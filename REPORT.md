@@ -2,7 +2,7 @@
 
 > 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
 > 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 修改后 commit：`3544179`（功能/合并提交；本报告更新随后单独提交。本地提交，未强推、未合并/部署到公网）
+> 修改后 commit：`3544179`（基础功能/合并提交）；审查修正提交：见文末“本轮代码审查修正”记录（本地提交，未强推、未合并/部署到公网）
 > 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
 
 ## A. 版本信息
@@ -17,18 +17,18 @@
 
 | 文件 | 修改内容 | 目的 / 桌面影响 |
 |---|---|---|
-| `src/core.js` | 画质档位扩展为 `自动/低/中/高`（`?q=`、`localStorage.ZL.quality`、设备解析）；`QS` 渲染像素比/阴影/photo48 分辨率/循环次数/MSAA；Renderer `antialias` 由档位决定；保留上游 `phone98/rotated99/viewDelta99` 旋转与 `MOBILE_TILE` shader、`polygonOffset`；Context Lost/Restored 提示与恢复；新增 `auto` 模式下的保守动态 DPR 控制 `dynQ`（2.5s 窗口、冷却与迟滞、只调渲染像素比、不重建场景） | 降低手机像素/阴影/光照后处理成本，保持桌面可用；不改变几何与校园布局。JS 行为增加少量质量选择逻辑 |
-| `src/render.js` | 保留上游 `flyOrigin97`/`switchFly97` 飞行、`stick98` 触摸摇杆、按键绑定；接入渐进式初始化与 photo48 基础/增强流程；每帧在有渲染时调用 `dynQ.tick`；保留性能监视器 begin/end 钩子 | 保证基础场景可尽早进入；避免空闲帧误判自动降质；桌面渲染路径不变 |
+| `src/core.js` | 画质档位扩展为 `自动/低/中/高`（`?q=`、`localStorage.ZL.quality`、设备解析）；`QS` 渲染像素比/阴影/photo48 分辨率/循环次数/MSAA；Renderer `antialias` 三档统一为 `false`（高档 MSAA 通过 RenderTarget `samples:4` 实现）；保留上游 `phone98/rotated99/viewDelta99` 旋转与 `MOBILE_TILE` shader、`polygonOffset`；Context Lost/Restored 提示与恢复；新增 `auto` 模式下的保守动态 DPR 控制 `dynQ`（2.5s 窗口、冷却与迟滞、只调渲染像素比、不重建场景；只统计连续活跃渲染帧，空闲/失焦/后台清空采样并重置基准；渲染像素比下限 `0.75`） | 降低手机像素/阴影/光照后处理成本，保持桌面可用；不改变几何与校园布局。JS 行为增加少量质量选择逻辑 |
+| `src/render.js` | 保留上游 `flyOrigin97`/`switchFly97` 飞行、`stick98` 触摸摇杆、按键绑定；接入渐进式初始化与 photo48 基础/增强流程；每帧在有渲染时调用 `dynQ.tick`；保留性能监视器 begin/end 钩子（监视器默认关闭时钩子为空操作） | 保证基础场景可尽早进入；避免空闲帧误判自动降质；桌面渲染路径不变 |
 | `src/navigation.js` | 基础构建拆成 `plan/standard/yardBase/crown/ceilings/flush/tracks/autumn/index`；延迟细节任务（教室家具/庭院/植被/办公室等）按帧预算执行；photo48 base/enhance 渐进；移除旧 `freeFly` 接口，适配上游 `switchFly97`；`pendingDetailTasks` 每次重建前清空；飞行中暂停后台细节任务 | 减少首屏长任务和重复构建；不重写导航，保留上游飞行和返回起飞点 |
 | `src/landscape.js` | 庭院 `yardBase/yardGarden/yardTrees` 分段；`first.rear`/garden 元数据提前；植被叶片批次、低/中档松针/岩石细分/几何段数简化；保留 `flush` 空间分区 | 降低植被/远景 GPU 与首建成本，避免 `groundOK` 读未定义 `first.rear` 崩溃 |
 | `src/building.js` | 教室家具集合分段 `roomSets`；低档 `focusRooms` 仅玩家所在教室显示完整家具（`!flyOrigin97`）；`focusOffices` 保护 `r.group`；桌面仍完整显示；家具挤出/曲面分段按档位降低（修复过低导致孔洞变菱形） | 减少低档 Draw Calls/Triangles，同时避免飞行时错误裁剪；桌面视觉默认不变 |
 | `src/grounds.js` / `src/stairs.js` / `src/terrace.js` | 首层/走廊/侧厅拆为延迟任务；楼梯几何段数按档位；保留上游改动 | 分摊首屏构建，降低几何复杂度 |
 | `src/page.html` / `src/style.css` | 加载遮罩阶段文案、45s 超时、重试/基础兼容模式按钮、增强状态徽标、Context Lost 提示；保留画质按钮和上游 `fly97/rise97/sink97` 触控按钮/旋转布局 CSS | 失败可交互，避免“永远加载”无反馈；手机横屏/安全区域沿用上游实现 |
-| `src/perf.js`（新增） | 独立 PerfMonitor：FPS/帧时间/P50/P95/1% Low/CPU Step/CPU Render/GPU timer query（异步、disjoint）、Draw Calls/Triangles、RAF/Step/Render 频率、画质/DPR、5s+20s Benchmark、JSON 导出；`renderer.info.autoReset=false` 每帧手动 reset | 让优化效果可验证；不强制每帧渲染、不创建第二个 RAF、不用 gl.finish/readPixels |
+| `src/perf.js`（新增） | 独立 PerfMonitor（默认关闭，点击「性能」才启用）：RAF FPS/RAF 帧耗时/RAF P50/P95/1% Low、实际渲染帧/秒、`renderer.render` 调用/秒、CPU Step、CPU Render、GPU Time（异步 timer query、仅实际渲染帧、disjoint）、Draw Calls/Triangles、画质/DPR、5s+20s Benchmark、JSON 导出；**初始化时不包装 renderer.render、不初始化 GPU query、不改 `renderer.info.autoReset`；关闭时停止采样、释放 GPU Query 并恢复原 renderer 状态**；开启后才设置 `autoReset=false` 并每帧手动 reset | 让优化效果可验证；不强制每帧渲染、不创建第二个 RAF、不用 gl.finish/readPixels；开关幂等，不重复包装/初始化 |
 | `server/local.mjs` | 默认只监听 `127.0.0.1`，显式 `--host 0.0.0.0` 才开放 LAN；Host/Origin/请求体/路径穿越校验；启动打印本机/LAN 地址与提示 | 避免误暴露管理接口；显式开放 LAN 的行为与说明一致 |
 | `tools/build.cjs` | 构建顺序加入 `perf`，脚本阶段标记 `__zlMark`，`--check` 校验生成文件一致 | 保持原构建架构，能检测 index.html 过期 |
 | `tests/lan.test.mjs`（新增） | 默认主机/参数解析、Host 白名单、静态/404/路径穿越拒绝、同源 API | 服务端安全自动化测试 |
-| `tests/runtime.test.mjs`（新增/适配） | Chromium/Edge 无头测试：低档加载与画质参数、上游 `switchFly97/stepBody` 飞行与返回起飞点、`perfMonitor.calcStats`/autoReset、错误/重试/增强失败 UI；`auto` 模式 `__zlDynQ` 动态比例检查；移动 UA 竖屏模拟 `phone98/rotated99/viewDelta99` 旋转逻辑 | 验证合并后两套改动没有互相破坏 |
+| `tests/runtime.test.mjs`（新增/适配） | Chromium/Edge 无头测试：通过 `EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 或平台常见路径查找浏览器，失败时保留 stderr 与控制台错误；低档加载与画质参数（含 `antialias:false` 与上下文属性）、上游 `switchFly97/stepBody` 飞行与返回起飞点、性能监视器默认关闭/开启采样/关闭恢复/多次开关不重复包装/GPU query 释放、`calcStats` 口径、错误/重试/增强失败 UI；`auto` 模式 `__zlDynQ` 空闲重置、实际渲染采样、失焦重置与最小比例 0.75；移动 UA 竖屏模拟 `phone98/rotated99/viewDelta99` 旋转逻辑 | 验证合并后两套改动没有互相破坏 |
 | `README.md` / `REPORT.md` | 更新画质/自动调节、飞行退出返回起飞点、加载/监视器/服务端说明与本报告 | 使用与验证文档与实现一致 |
 | `index.html` | 由 `tools/build.cjs` 重新生成 | 生成物与源码一致 |
 
@@ -41,9 +41,9 @@
 | `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 4 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
 | 运行时测试内：低档加载/画质/阴影/DPR | 通过 | 390×844 DPR3 模拟，画质 low 解析正确 |
 | 运行时测试内：飞行切换/移动/上升/退出返回原点 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后坐标/高度回到起飞点 |
-| 运行时测试内：性能统计 | 通过 | `calcStats`、`renderer.info.autoReset===false`、step/render 调用数统计断言 |
+| 运行时测试内：性能统计 | 通过 | 默认 `autoReset===true`、监视器关闭时不包装；开启后 `autoReset===false` 并采样；关闭后恢复；`calcStats` 含 RAF FPS/实际渲染帧/调用数口径；空闲帧不启动 GPU Query |
 | 运行时测试内：错误 UI/重试/增强失败/context 逻辑 | 通过 | 失败可显示重试与兼容按钮并恢复；增强失败只提示不阻塞 |
-| 运行时测试内：auto 模式动态调节 | 通过 | `__zlDynQ.active===true`，调用降比例后 renderer pixelRatio 下降 |
+| 运行时测试内：auto 模式动态调节 | 通过 | `__zlDynQ.active===true`，空闲/失焦重置采样，实际渲染帧采样计数 +1，最低比例 `0.75` 且 renderer 像素比不低于下限 |
 | 运行时测试内：移动 UA 旋转逻辑 | 通过 | 竖屏 390×844 下 `phone98/rotated99` 为真，画布逻辑尺寸 844×390，视角增量随旋转映射 |
 | 真实手机测试 | 未执行 | 当前无连接真机，不能声称手机已实测 |
 | 真实手机墙面闪烁验证 | 未执行 | 桌面无头无法确认手机 GPU/Mali/Adreno 上的纹理/阴影闪烁 |
@@ -53,7 +53,7 @@
 
 ### 渲染与几何优化
 
-- 渲染器初始化按档位：低/中/高档 `antialias`、`pixelRatio`/最大宽度、阴影贴图、MSAA、photo48 分辨率/图集、Shader 循环次数独立配置（`auto` 按设备解析后再动态调 DPR）。
+- 渲染器初始化按档位：低/中/高档 Canvas `antialias` 均为 `false`（低/中无 MSAA，高档 MSAA 仅在 photo48 的 RenderTarget 设为 `samples:4`）、`pixelRatio`/最大宽度、阴影贴图、photo48 分辨率/图集、Shader 循环次数独立配置（`auto` 按设备解析后再动态调 DPR）。
 - 延迟构建：首屏基础场景（建筑/地面/基础碰撞/相机/首批渲染）先进入；教室家具集合、庭院装饰、植被、办公室、photo48 增强拆分到后台帧预算任务，飞行时暂停细节任务；paint 后标脏而不是重置位置。
 - 植被与实例：保留 `flush()` 空间分区（按最长轴递归拆分大静态批次，利于视锥裁剪/阴影/镜面），低/中档降低秋树叶片批次容量（32000/48000/87500）、松针树冠 lobes、岩石细分、几何段数；低档教室家具只在玩家进入对应教室时显示完整集合（代理模型仍保留），避免整栋建筑家具批次常驻绘制。没有用“减少 Draw Calls 数”作为性能结论，仍同时检查 Draw Calls 与 Triangles。
 - 墙面闪烁：保留上游 `MOBILE_TILE` shader 分支（近距离保持清晰，远距离按屏幕导数加宽灰缝/减弱条纹）与 `polygonOffset` 层级；本机无法复现手机驱动上的闪烁，需真机按报告测试路线确认。
@@ -61,7 +61,7 @@
 
 ### 动态画质（auto）
 
-- 默认选择改为 `auto`（也可显式 `?q=auto|low|medium|high` 或画质按钮循环切换，手动档不启用动态调整）。`auto` 先按触屏/设备信息解析初始档位（桌面高、触屏按内存/核心选中/低），随后 `dynQ` 只在**实际发生渲染**的帧收集间隔，2.5 秒窗口统计；平均帧间隔持续大于 23ms 时以 0.1 步降低渲染像素比（最低 0.6 倍），持续低于 17.5ms 时以 0.05 步回升（最高 1.0），降档冷却 7s、升档冷却 10s；只修改 renderer pixel ratio，不改变场景几何/布局，空闲帧不参与判断，页面失焦重置采样。
+- 默认选择改为 `auto`（也可显式 `?q=auto|low|medium|high` 或画质按钮循环切换，手动档不启用动态调整）。`auto` 先按触屏/设备信息解析初始档位（桌面高、触屏按内存/核心选中/低），随后 `dynQ` 只在**实际发生渲染**的帧收集间隔，2.5 秒窗口统计；平均帧间隔持续大于 23ms 时以 0.1 步降低渲染像素比（最低 0.75 倍），持续低于 17.5ms 时以 0.05 步回升（最高 1.0），降档冷却 7s、升档冷却 10s；只修改 renderer pixel ratio，不改变场景几何/布局；只统计连续活跃渲染帧，未实际渲染的帧不参与统计并会重置基准，页面失焦/进入后台会清空采样窗口，恢复后重新预热。
 
 ### 本机数据（非真实手机）
 
@@ -133,7 +133,7 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 | 配置 | low | medium | high |
 |---|---:|---:|---:|
 | 最大渲染像素比/最大宽 | 1 / 1280 | 1.5 / 1920 | 2 / 2880 |
-| antialias | true | false | false |
+| antialias | false | false | false |
 | 阴影贴图 | 1024 | 2048 | 4096 |
 | photo48 分辨率/图集 | 256 / 128 | 512 / 256 | 2048 / 1024 |
 | MSAA | 0 | 0 | 4 |
@@ -150,8 +150,8 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 
 ## 8. 性能监视器
 
-- `src/perf.js`：默认面板折叠/隐藏，仅由「性能」按钮打开；无额外 RAF、不强制定格渲染、不使用 `gl.finish`/`readPixels`；GPU timer query 异步读取并处理 disjoint，CPU Time 与 GPU Time 分离；`renderer.info.autoReset=false` 后每帧手动 reset；包含 5s 预热 + 20s 基准与 JSON 导出。
-- 运行时测试断言 `calcStats`、`stepCalls/renderCalls`、`autoReset=false`；`window.__zlDynQ` 可读 auto 模式和比例状态。
+- `src/perf.js`：**默认完全不启用**（不初始化 GPU Timer Query、不包装 `renderer.render`、不修改 `renderer.info.autoReset`）；点击「性能」按钮才启动，关闭时停止采样、释放 GPU Query 并恢复原有 `renderer.render`/`renderer.info.autoReset`，多次开关幂等；无额外 RAF、不强制定格渲染、不使用 `gl.finish`/`readPixels`；GPU timer query 异步读取并处理 disjoint，且只覆盖实际发生渲染的帧；CPU Time 与 GPU Time 分离；基准测试仅能在监视器开启后执行；包含 5s 预热 + 20s 基准与 JSON 导出。
+- 面板明确区分 **RAF FPS / RAF 帧耗时**、**实际渲染帧/秒**、**`renderer.render` 调用/秒**、CPU Step、CPU Render、GPU Time；运行时测试断言监视器默认状态、开关恢复、重复开启不重复包装/初始化、空闲帧不启动 GPU Query、`calcStats` 口径、`window.__zlDynQ` 空闲/失焦重置与最小比例 0.75。
 
 ## 9. 服务端安全
 
@@ -160,12 +160,12 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 ## 10. 自动化测试结果
 
 - `node tools/build.cjs --check`：通过（生成物与源码一致）。
-- `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs`：4 个测试全通过；运行时测试约 11.5s（含 auto 与移动 UA 旋转二次加载）。
+- `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs`：4 个测试全通过（本轮审查修正后再次执行）；运行时测试约 8s（`EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 可指定浏览器；找不到/启动失败会打印原因并保留 stderr/控制台错误）。
 - `npm run test:all` 提供同一组合运行入口。
 
 ## 11. 浏览器测试结果
 
-- 本机 Edge headless + CDP，390×844 DPR3 移动视口/桌面 1280×800；验证首次可进入、错误/重试 UI、enhancement 标志、画质档位、飞行状态、性能统计 API、auto 动态比例、移动 UA 纵向旋转映射；渲染统计（旧分支未合并前）low 726 calls/3.9M tris（low家具门控后），未发现运行时异常。真实移动 GPU 行为未测。
+- 本机 Edge headless + CDP，390×844 DPR3 移动视口/桌面 1280×800；验证首次可进入、错误/重试/兼容/增强失败 UI、画质档位与低档 Canvas antialias=false、飞行状态、性能监视器默认关闭/开启/关闭恢复/重复开关幂等/GPU Query 仅在真实渲染帧启动、空转不采样、`auto` 动态比例空闲/失焦重置与 DPR 下限 0.75、移动 UA 纵向旋转映射；未发现运行时异常。真实移动 GPU 行为未测。
 
 ## 12. 真实手机测试结果
 
@@ -202,3 +202,15 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 3. 动态画质当前仅调渲染像素比；若后续有数据支持，可在 `auto` 下谨慎加入阴影/后处理降级，需避免视觉跳变与重复重建。
 4. 植被空间分区/`flush` 与低档 LOD 已保留/加强，但未做所有场景的逐项前后统计；建议在真机用 perf 面板分别在入口/走廊/庭院/植被场景导出 JSON 对比。
 5. 当前工作分支为本地提交，未推送/合并；确认后再创建 PR 或合并到 `main`（不要直接强推）。
+
+
+## 15. 本轮代码审查修正
+
+本轮针对代码审查意见的定向修正（不引入距离 LOD/PWA/原生封装，不改动 main、不强推）：
+
+1. **性能监视器默认关闭**：模块加载时不再包装 `renderer.render`、不初始化 GPU Query、不修改 `renderer.info.autoReset`；点击「性能」后才开启并保存原 renderer 状态；关闭时停止采样、释放 GPU Query 并恢复原状态；重复开关幂等，不重复包装/初始化；基准测试仅开启后可用。
+2. **动态画质采样修正**：`dynQ` 只统计连续活跃的 `renderer.render()` 帧；无实际渲染的帧不计入并重置采样基准；页面失焦、页面可见性变化/进入后台时清空采样窗口，恢复后重新预热；保留 2.5s 窗口、迟滞、7s/10s 冷却与 0.1/0.05 步进；最低渲染比例统一为 `0.75`（代码与 README/报告一致）。
+3. **低画质抗锯齿**：`QS.low.aa` 改为 `false`；Canvas `antialias` 在 Renderer 创建时决定且三档均为 `false`；高档 MSAA 保留在 photo48 RenderTarget 的 `samples:4`，不尝试运行时修改 Renderer 初始化参数。
+4. **性能命名与口径**：面板明确区分 RAF FPS / RAF 帧耗时、实际渲染帧/秒、`renderer.render` 调用/秒、CPU Step、CPU Render、GPU Time；GPU Timer Query 只覆盖实际渲染帧，空闲帧不启动查询。
+5. **测试与可移植性**：`tests/runtime.test.mjs` 支持 `EDGE_PATH` / `CHROME_PATH` / `BROWSER_PATH` 与平台常见路径探测，启动失败输出明确原因，失败时附加浏览器 stderr 与控制台错误；补充默认关闭、开启采样、关闭恢复、重复开关不重复包装、空闲/失焦不误判、DPR 下限与低档 antialias 断言。
+6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；真实手机与手机 GPU 纹理闪烁/多指/IOS Safari 仍未实测，需按第 E 节路线在真机验证。

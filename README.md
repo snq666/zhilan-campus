@@ -57,13 +57,13 @@ node server/local.mjs --host 0.0.0.0 --port 8080    # 允许局域网（会打�
 ### 画质与自动调节
 
 - 画质按钮在 `自动 / 省电 / 均衡 / 高清` 之间循环切换（刷新后生效），也可用 URL 参数 `?q=auto|low|medium|high` 或 `localStorage.ZL.quality` 固定。默认 `auto`：桌面解析为高清；触屏设备按设备内存/核心数解析为均衡或省电，但仍会根据帧耗时做保守调节。
-- 三档配置（`src/core.js` 的 `QS`）：渲染像素比 `1 / 1.5 / 2`、最大画布宽 `1280 / 1920 / 2880`、阴影贴图 `1024 / 2048 / 4096`、photo48 分辨率 `256 / 512 / 2048`、光照图集 `128 / 256 / 1024`、MSAA `0 / 0 / 4`；低档关闭后处理阴影并使用简化植被/几何与课堂家具 LOD。
-- `auto` 模式下 `dynQ` 每 2.5 秒统计一次实际渲染帧间隔（只在有渲染的帧采样，空闲不误判），持续偏低时按 0.1 步进降低渲染像素比，最低到 0.6 倍；恢复后再按 0.05 步进回升。降档后至少冷却 7 秒，升档至少 10 秒，避免反复抖动。手动选择低/中/高时不启用动态调节。
+- 三档配置（`src/core.js` 的 `QS`）：渲染像素比 `1 / 1.5 / 2`、最大画布宽 `1280 / 1920 / 2880`、阴影贴图 `1024 / 2048 / 4096`、photo48 分辨率 `256 / 512 / 2048`、光照图集 `128 / 256 / 1024`、离屏浮点缓冲 MSAA `0 / 0 / 4`；Canvas 初始化的 `antialias` 三档均为 `false`（避免移动端默认开启 MSAA；高档 MSAA 仅通过 photo48 的 RenderTarget `samples:4` 实现）。低档关闭阴影并使用简化植被/几何与课堂家具 LOD。
+- `auto` 模式下 `dynQ` 每 2.5 秒统计一次**连续活跃渲染**期间的帧间隔：只在实际发生 `renderer.render()` 的帧采样，空闲帧不会触发采样且会重置基准（页面失焦/进入后台也会清空窗口，恢复后重新预热）；持续偏低时按 0.1 步进降低渲染像素比，最低到 `0.75` 倍，恢复后再按 0.05 步进回升。降档后至少冷却 7 秒，升档至少 10 秒，避免反复抖动。手动选择低/中/高时不启用动态调节。
 - 墙面 `MOBILE_TILE`（手机 mosaic shader 抗走样/抗条纹分支）与 `polygonOffset` 共面层级保留；真机若仍见墙面闪烁，请按报告中的路线在贴近墙面位置验证并记录。
 
 ### 性能监视器与基准测试
 
-页面右下角（或 `性能` 按钮）可打开独立 PerfMonitor 面板，显示 FPS / 平均帧时间 / P95 / 1% Low、CPU Step、CPU Render（performance.now 提交耗时，不是 GPU 执行耗时）、GPU Time（仅支持 EXT_disjoint_timer_query(_webgl2) 时异步查询，否则显示 Unsupported）、Draw Calls / Triangles、RAF/Step/Render 每秒、画质档位和 DPR。Three.js 统计口径：每帧手动 reset `renderer.info`（`autoReset=false`），累计该帧所有 `renderer.render()`（含离屏光照和后处理）的 calls/triangles；空闲帧沿用上一帧数值。面板每 500ms 更新一次，可隐藏后从「性能」按钮重新打开。
+点击右上角 `性能` 按钮打开独立 PerfMonitor 面板后才开始采样：默认完全不启用（不初始化 GPU Query、不包装 `renderer.render`、不改 `renderer.info.autoReset`）。开启后面板显示 RAF FPS / RAF 帧耗时 / RAF P95 / RAF 1% Low、实际渲染帧/秒、`renderer.render` 调用/秒、CPU Step、CPU Render（performance.now 提交耗时，不是 GPU 执行耗时）、GPU Time（仅在支持 EXT_disjoint_timer_query(_webgl2) 时异步查询，只覆盖实际渲染帧；否则显示 Unsupported）、Draw Calls / Triangles、画质档位和 DPR。关闭时会停止采样、释放 GPU Query，并恢复原有 `renderer.render` 与 `renderer.info.autoReset`。开启时 Three.js 统计口径：每帧手动 reset `renderer.info`（`autoReset=false`），累计该帧所有 `renderer.render()`（含离屏光照和后处理）的 calls/triangles；空闲帧沿用上一帧数值。面板每 500ms 更新一次，可隐藏后从「性能」按钮重新打开。
 
 面板中「开始基准测试」自动预热 5 秒、正式采样 20 秒，完成后显示 JSON 报告；**不会自动下载**，需点击「导出 JSON」按钮手动导出。报告包含时间戳、设备/浏览器/画质/DPR、时长、平均 FPS、P50/P95/最大帧时间、CPU step/render 平均耗时、GPU 平均耗时（支持时）、Draw Calls/Triangles 平均与最大、Dropped Frames 等。推荐在室外广场、走廊、普通教室、屈原池/植被等场景分别运行测试；测试时保持稳定移动/视角，不要切换画质。模块在页面失焦时自动中止测试并清理输入状态。
 
@@ -103,7 +103,7 @@ node --test tests/community.test.mjs tests/lan.test.mjs
 node --test tests/runtime.test.mjs   # 可选浏览器回归（需要 Edge/Chromium）
 ```
 
-测试使用内存数据库，覆盖发布、限流、点赞、回复、撤回和图片读取；`tests/lan.test.mjs` 覆盖 Host 白名单、监听参数解析、localhost/局域网 Host 静态访问、404、路径穿越拒绝和同源 API。可选浏览器回归测试（只需首次安装 Playwright）：
+测试使用内存数据库，覆盖发布、限流、点赞、回复、撤回和图片读取；`tests/lan.test.mjs` 覆盖 Host 白名单、监听参数解析、localhost/局域网 Host 静态访问、404、路径穿越拒绝和同源 API。浏览器回归测试可用 `EDGE_PATH` / `CHROME_PATH` / `BROWSER_PATH` 指定浏览器可执行文件（未设置时按 Windows/macOS/Linux 常见路径探测，找不到会给出明确错误并保留浏览器 stderr/控制台错误）：
 
 ```sh
 npm install --no-save --package-lock=false playwright
