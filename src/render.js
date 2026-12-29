@@ -15,11 +15,16 @@ function render(){
 reflectWC();photo48.start();dirty=false
 }
 function animate(t){
- let dt=Math.min(.12,(t-clock)/1e3);clock=t;
- animateSashes(dt);if($('editor').hidden&&!roster.open)step(dt);
- // No idle jitter or resolution switch. Multi-sampling with projection offsets
- // is reserved for export, where all samples complete before presentation.
- if(dirty)render();
+ const pf=perfMonitor;try{if(pf)pf.beginFrame(t)}catch{}
+ try{
+  let dt=Math.min(.12,(t-clock)/1e3);clock=t;
+  animateSashes(dt);if($('editor').hidden&&!roster.open)step(dt);
+  // No idle jitter or resolution switch. Multi-sampling with projection offsets
+  // is reserved for export, where all samples complete before presentation.
+  let rendered=false;
+  if(dirty){render();rendered=true}
+  try{if(typeof dynQ!=='undefined')dynQ.tick(t,rendered)}catch{}
+ }finally{try{if(pf)pf.endFrame(t)}catch{}}
  requestAnimationFrame(animate)
 }
 function floorTo(i){if(flyOrigin97)switchFly97();sitting=null;
@@ -110,8 +115,10 @@ addEventListener('keydown',e=>{
  if(roster.open){if(e.code==='KeyG'&&!e.repeat)roster.close();return}
  if(e.code==='KeyG'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&$('editor').hidden&&!e.repeat){seatOverview();return}
 
- if(e.code==='Escape'){$('editor').hidden=true;$('tour').hidden=true}if(!$('editor').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code==='Space'||e.code.startsWith('Arrow')||/^Key[WASDERFMH]$/.test(e.code))e.preventDefault();
+ if(e.code==='Escape'){$('editor').hidden=true;$('tour').hidden=true}
+ if(!$('editor').hidden||e.metaKey||e.altKey)return;
+ if(e.ctrlKey)return;
+ if(e.code==='Space'||e.code.startsWith('Arrow')||/^Key[WASDERFMH]$/.test(e.code)||e.code==='ControlLeft'||e.code==='ControlRight')e.preventDefault();
  if(e.repeat||(e.code==='Space'&&keys.has('Space')))return;keys.add(e.code);
  if(e.code==='KeyB'){e.preventDefault();switchFly97();return}
  if(flyOrigin97&&['Space','KeyC','KeyE','KeyQ','KeyV','KeyT'].includes(e.code))return;
@@ -120,7 +127,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyH')clean92(true);
  if(/^Digit[1-7]$/.test(e.code))floorTo(+e.code[5]-2)
 });
-addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',stop);
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 function fields(obj){
  $('fields').replaceChildren();
  for(let k of Object.keys(schema)){let [text,start,min,max,inc]=schema[k],l=document.createElement('label'),o=document.createElement('output'),i=document.createElement('input');i.type='range';i.min=min;i.max=max;i.step=inc;i.value=obj[k];i.id='num_'+k;l.textContent=text;l.append(o,i);i.oninput=()=>o.value=k==='seats'?i.value+' 座':(+i.value).toFixed(k==='gap'?4:2)+' m';i.oninput();$('fields').append(l)}
@@ -135,7 +142,7 @@ $('load').onchange=async e=>{
 function settings(){return Object.fromEntries(Object.keys(schema).map(k=>[k,+$('num_'+k).value]))}
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(settings(),null,2)],{type:'application/json'}));a.download='Zhilan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 $('apply').onclick=()=>{let annexBefore=auditorium()?.fl??(!ground&&level()===2&&inAnnex(x,z)?2:null),wcBefore=inWC(),i=level(),old=inOffice(),roomBefore=inClass()?.id,u=old?(x-old.c)*old.dir:0,t=old?(old.front-z)*old.dir:0;
- cfg=settings();$('editor').hidden=true;build();photo48.prewarm();
+ cfg=settings();$('editor').hidden=true;photo48.cancelEnhance();cancelBuildDetails();build();startBuildDetails();
  if(old){
   const r=offices.find(q=>q.fl===old.fl&&q.which===old.which&&q.building===old.building);
   stop();y=r.y;jumpsUsed=dy=v=bob=0;dirty=true;
@@ -490,16 +497,12 @@ function drawAtlas(){
 }
 $('groundBtn').onclick=()=>{stop();tour.hidden=true;$('editor').hidden=true;drawAtlas();floorSheet.showModal()};
 floorSheet.onclick=e=>{if(e.target===floorSheet)floorSheet.close()};
-photo48.prewarm();
-const warmed50=new Set();
-world.traverse(o=>{const t=o.material?.map;if(t?.isCanvasTexture&&!warmed50.has(t)){renderer.initTexture(t);warmed50.add(t)}});
-for(let i of [0,3,103,104,79]){visit(i);render()}
-// Stage unvisited bearings and B204 in the same render path as the initial view.
-const staged50=[];
-world.traverse(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;staged50.push(o)}});
-try{
- visit(103);lowView=false;x=10.1;z=BT-3;y=sidePlan().h;yaw=PI-.23;pitch=-.18;render()
-}finally{for(let o of staged50)o.frustumCulled=true}
-visit(116);render();
-const gl50=renderer.getContext();
-gl50.readPixels(0,0,1,1,gl50.RGBA,gl50.UNSIGNED_BYTE,new Uint8Array(4));$('error').hidden=true;requestAnimationFrame(animate);
+visit(116);
+photo48.prepareBase();
+dirty=true;
+render();
+try{window.__zlMark&&window.__zlMark('first-render')}catch{}
+try{window.__zlBoot&&window.__zlBoot.ready()}catch{}
+try{window.__zlMark&&window.__zlMark('enter')}catch{}
+requestAnimationFrame(animate);
+startBuildDetails();

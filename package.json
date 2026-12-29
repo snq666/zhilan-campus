@@ -8,8 +8,11 @@
   "scripts": {
     "build": "node tools/build.cjs",
     "start": "node server/local.mjs",
-    "test": "node tools/build.cjs --check && node --test tests/community.test.mjs",
+    "local": "node server/local.mjs",
+    "test": "node tools/build.cjs --check && node --test tests/community.test.mjs tests/lan.test.mjs",
     "test:walk": "node tests/walk.cjs",
-    "bake": "node tools/bake.cjs"
+    "bake": "node tools/bake.cjs",
+    "test:runtime": "node --test tests/runtime.test.mjs",
+    "test:all": "node tools/build.cjs --check && node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs"
   }
 }

@@ -12,13 +12,60 @@ node tools/build.cjs
 node server/local.mjs
 ```
 
-打开 http://127.0.0.1:3000 ，用 Ctrl+C 停止。默认只监听本机，可设环境变量 PORT 改端口。以上两步也可用 `npm run build` 和 `npm start`。不需要安装第三方运行时依赖。
+打开 http://127.0.0.1:3000 ，用 Ctrl+C 停止。以上两步也可用 `npm run build` 和 `npm start`。不需要安装第三方运行时依赖。
+
+### 局域网访问（手机/平板）
+
+开发服务器**默认只监听 `127.0.0.1:3000`**（`npm run local` 或 `node server/local.mjs`），仅本机可访问。需要手机/平板在同一局域网访问时，明确加上 `--host 0.0.0.0`（`npm run local -- --host 0.0.0.0`），启动时会在终端打印本机地址和局域网地址（例如 `http://192.168.1.100:3000/`），并提示这允许同一局域网设备连接。手机/平板需与电脑连接同一 Wi-Fi/局域网；Windows 防火墙首次弹窗时请允许「专用网络」访问。端口或监听地址可改：
+
+```sh
+node server/local.mjs --host 127.0.0.1 --port 3000   # 只允许本机
+node server/local.mjs --host 0.0.0.0 --port 8080    # 允许局域网（会打印警告）
+# 也支持环境变量 HOST / PORT
+```
+
+服务只提供页面与社区接口，不暴露任意文件；Host 头仅允许 localhost/回环地址和 IP 字面量。不要把 `0.0.0.0` 端口映射到公网。若无法获取局域网 IP，可在系统网络设置中查询电脑 IPv4 地址后手动输入 `http://<电脑IP>:<端口>/`。
+
+### 浏览器硬件加速与打不开排查
+
+本项目是基于 Three.js 的 3D 场景，建议开启浏览器硬件加速（不是安装额外软件，是浏览器设置里的图形加速）：
+
+- **Edge**：设置 → 系统和性能 → 开启「在可用时使用图形加速」→ 重启浏览器
+- **Chrome**：设置 → 系统 → 开启「使用图形加速（如果可用）」→ 重启浏览器
+
+如果页面一直显示「正在载入芷兰教学楼…」或白屏：
+
+1. 地址栏打开 `edge://gpu` 或 `chrome://gpu`，查看 `WebGL` / `WebGL2` 是否显示 `Hardware accelerated`。
+2. 如果显示 `Unavailable`、`Blocklisted` 或 `Software only`，更新显卡驱动后重启浏览器。
+3. 确认浏览器硬件加速已开启，且任务管理器里没有关闭 GPU 进程。
+4. 开发服务器需要保持运行：`node server/local.mjs`。
+
+如果浏览器直接显示「无法访问此网站 / ERR_CONNECTION_REFUSED」，这不是硬件加速问题：
+
+- 确认地址是 `http://127.0.0.1:3000/`（不要用 `https://`）；用 `curl http://127.0.0.1:3000/` 或浏览器访问应返回 200。
+- 如果浏览器或系统代理拦截了本地地址，把 `127.0.0.1`、`localhost` 加入代理绕过列表。
+- 手机访问使用启动日志里的局域网地址（例如 `http://192.168.1.100:3000/`），手机和电脑需连接同一 Wi-Fi，Windows 防火墙首次弹窗允许「专用网络」。
+
+### 操作
 
 ## 操作
 
 - 电脑：WASD 移动，Shift 快走，拖动环视，空格跳跃及二段跳，1–7 切换楼层，R 复位。右下角进入沉浸模式，Esc 退出。
 - 手机：默认横屏。左侧摇杆移动，滑动画面环视，轻点右下角图标跳跃，再点一次二段跳。靠近可操作的门窗时轻点画面。手机界面不显示楼层和社区入口。
-- 飞行：电脑按 B 或点击飞行模式，手机点右上角飞行图标。向前移动时沿镜头方向飞行，可穿墙。电脑按空格上升、C 下降、Shift 加速；手机按住上下箭头升降。关闭飞行返回起飞点。
+- 飞行：电脑按 **B** 或点击右上/右下「飞行模式」按钮，手机点右上角飞行图标。开启时保留当前位置和视角，可穿过墙、楼板和围墙。电脑按空格上升、C 下降、Shift 加速；手机按住「升 / 降 / 加速」按钮升降。再次关闭飞行会返回起飞点（包括位置、视角和落地状态）。
+
+### 画质与自动调节
+
+- 画质按钮在 `自动 / 省电 / 均衡 / 高清` 之间循环切换（刷新后生效），也可用 URL 参数 `?q=auto|low|medium|high` 或 `localStorage.ZL.quality` 固定。默认 `auto`：桌面解析为高清；触屏设备按设备内存/核心数解析为均衡或省电，但仍会根据帧耗时做保守调节。
+- 三档配置（`src/core.js` 的 `QS`）：渲染像素比 `1 / 1.5 / 2`、最大画布宽 `1280 / 1920 / 2880`、阴影贴图 `1024 / 2048 / 4096`、photo48 分辨率 `256 / 512 / 2048`、光照图集 `128 / 256 / 1024`、MSAA `0 / 0 / 4`；低档关闭后处理阴影并使用简化植被/几何与课堂家具 LOD。
+- `auto` 模式下 `dynQ` 每 2.5 秒统计一次实际渲染帧间隔（只在有渲染的帧采样，空闲不误判），持续偏低时按 0.1 步进降低渲染像素比，最低到 0.6 倍；恢复后再按 0.05 步进回升。降档后至少冷却 7 秒，升档至少 10 秒，避免反复抖动。手动选择低/中/高时不启用动态调节。
+- 墙面 `MOBILE_TILE`（手机 mosaic shader 抗走样/抗条纹分支）与 `polygonOffset` 共面层级保留；真机若仍见墙面闪烁，请按报告中的路线在贴近墙面位置验证并记录。
+
+### 性能监视器与基准测试
+
+页面右下角（或 `性能` 按钮）可打开独立 PerfMonitor 面板，显示 FPS / 平均帧时间 / P95 / 1% Low、CPU Step、CPU Render（performance.now 提交耗时，不是 GPU 执行耗时）、GPU Time（仅支持 EXT_disjoint_timer_query(_webgl2) 时异步查询，否则显示 Unsupported）、Draw Calls / Triangles、RAF/Step/Render 每秒、画质档位和 DPR。Three.js 统计口径：每帧手动 reset `renderer.info`（`autoReset=false`），累计该帧所有 `renderer.render()`（含离屏光照和后处理）的 calls/triangles；空闲帧沿用上一帧数值。面板每 500ms 更新一次，可隐藏后从「性能」按钮重新打开。
+
+面板中「开始基准测试」自动预热 5 秒、正式采样 20 秒，完成后显示 JSON 报告；**不会自动下载**，需点击「导出 JSON」按钮手动导出。报告包含时间戳、设备/浏览器/画质/DPR、时长、平均 FPS、P50/P95/最大帧时间、CPU step/render 平均耗时、GPU 平均耗时（支持时）、Draw Calls/Triangles 平均与最大、Dropped Frames 等。推荐在室外广场、走廊、普通教室、屈原池/植被等场景分别运行测试；测试时保持稳定移动/视角，不要切换画质。模块在页面失焦时自动中止测试并清理输入状态。
 
 ## 从哪里改
 
@@ -52,10 +99,11 @@ node server/local.mjs
 
 ```sh
 node tools/build.cjs --check
-node --test tests/community.test.mjs
+node --test tests/community.test.mjs tests/lan.test.mjs
+node --test tests/runtime.test.mjs   # 可选浏览器回归（需要 Edge/Chromium）
 ```
 
-测试使用内存数据库，覆盖发布、限流、点赞、回复、撤回和图片读取。可选浏览器回归测试（只需首次安装 Playwright）：
+测试使用内存数据库，覆盖发布、限流、点赞、回复、撤回和图片读取；`tests/lan.test.mjs` 覆盖 Host 白名单、监听参数解析、localhost/局域网 Host 静态访问、404、路径穿越拒绝和同源 API。可选浏览器回归测试（只需首次安装 Playwright）：
 
 ```sh
 npm install --no-save --package-lock=false playwright

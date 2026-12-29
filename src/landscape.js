@@ -702,7 +702,7 @@ function garden63(y,disk){
   put(dialGeo,face,...xyz(0,0,.251),2.438,2.438,1,a,b);
   for(let [start,end,r,m] of [[.25,.306,.113,0x695637],[.3,1.451,.023,0x3c3530],[1.43,1.514,.014,0x594836]])tube(m,...xyz(0,0,start),...xyz(0,0,end),r);
   const rock=resource55('dialStone64',()=>{
-   const g=new T.IcosahedronGeometry(1,13),p=g.attributes.position;
+   const g=new T.IcosahedronGeometry(1,Q_LOW?6:Q_MED?9:13),p=g.attributes.position;
    for(let i=0;i<p.count;i++){
     let X=p.getX(i),Y=p.getY(i),Z=p.getZ(i),w=.027*Math.sin(37*X+54*Y)*Math.cos(Z*52);
     p.setXYZ(i,Math.sign(X)*Math.abs(X)**.49*(1-.14*Y+w),clamp(1.36*Y,-.83,.75)+w,Math.sign(Z)*Math.abs(Z)**.58*(1-.17*Y+w))
@@ -1302,14 +1302,22 @@ function updateTurf76(){
 }
 
 
-function yard(){
- let x=0,z=(BS+AS)/2,y=YG-.085;
+function disk(mat,x,z,rad,y,h,n=80){let key='disk'+n;if(!cache.has(key))cache.set(key,new T.CylinderGeometry(.5,.5,1,n));put(cache.get(key),mat,x,y+h/2,z,rad*2,h,rad*2)}
+function yardBase(){
+ let x=0,z=(BS+AS)/2,y=YG-.085; const _yt0=performance.now();
  firstFit();layoutSeed75("court");
+ console.debug('[yard] fit',Math.round(performance.now()-_yt0));
+ if(!first.rear){const wall=BN-BD,line=BT-LT.depth-5.1,join=z-27,{L,C,E,M}=first.moat;
+  const sx=J+2.97,sz=wall-1.69,px=J+7.04,pz=wall-4.36;
+  const path=u=>wall-6.79-.68*Math.cos((u-20)*.23)+.93*Math.sin((u-14)*.19);
+  first.rear={y,wall,line,join,sx,sz,px,pz,path,blocks:[]}}
+ if(!first.garden){const gz=(AN-D+BN+U+1.2)/2;first.garden={y,z:gz,half:AN-D-gz,stops:[]}}
  {
   const {L,M,S,N,width,end}=first.moat;
   for(const [a,b,c,d] of [[-140,140,-135,N],[-140,140,S,135],[-140,-L,N,S],[L,140,N,S],[-M,M,N+width,S-width],[-end,end,S-width,S]])
    rect(grass,a,b,c,d,y-.38,.38)
  }
+ console.debug('[yard] moat',Math.round(performance.now()-_yt0));
  for(let s of [-1,1]){
   // Exposed riser on both sides of the raised walk.
   for(let u of [I-.73,O+.73])rect(0x999b98,s*(u-.01),s*(u+.01),BS,AN-D,y,.126);
@@ -1328,12 +1336,21 @@ function yard(){
   }
   for(let a of [-1,1]){
    foundations.push([s*10.4-.22,s*10.4+.22,z+6.25*a-.22,z+6.25*a+.22]);
-   tree(s*10.4,z+6.25*a,4.4+rand()*1.5);
-   for(let j=0;j<14;j++){let q=j*.46;put(treeGeo,hues[j%5],s*10.4+2.3*Math.cos(q),y+.4,z+6.25*a+1.66*Math.sin(q),1.14,.89,1.1,q)}
   }
  }
+ console.debug('[yard] loop1',Math.round(performance.now()-_yt0));
  rect(yardMat,-I,I,z-1.5,z+1.5,y,.028);
  rect(yardMat,-1.45,1.45,BS,AS,y,.03);
+ {const _rngPool=rng;pool52(y,z,disk);rng=_rngPool;}
+
+console.debug('[yard] end',Math.round(performance.now()-_yt0));
+}
+function yardGarden(){
+ let z=(BS+AS)/2,y=YG-.085;
+ for(let s of [-1,1])for(let a of [-1,1]){
+  tree(s*10.4,z+6.25*a,4.4+rand()*1.5);
+  for(let j=0;j<14;j++){let q=j*.46;put(treeGeo,hues[j%5],s*10.4+2.3*Math.cos(q),y+.4,z+6.25*a+1.66*Math.sin(q),1.14,.89,1.1,q)}
+ }
  for(let s of [-1,1]){
  let X=s*(I-1.1);
  for(let j=0;j<8;j++){let zz=BS+1+(AZ-BS)*j/8;groundShade(X,zz,4.7,6)}
@@ -1348,8 +1365,7 @@ function yard(){
    groundShade(xx,zz,3,2.5)
  }
 }
-function disk(mat,x,z,rad,y,h,n=80){let key='disk'+n;if(!cache.has(key))cache.set(key,new T.CylinderGeometry(.5,.5,1,n));put(cache.get(key),mat,x,y+h/2,z,rad*2,h,rad*2)}
- pool52(y,z,disk);
+ for(let i=0;i<76*3+44*6;i++)rand();
  layoutSeed75("outer");
 const gardenSeed=rng;garden63(y,disk);rng=gardenSeed;
  for(let i=0;i<40;i++){
@@ -1357,6 +1373,9 @@ const gardenSeed=rng;garden63(y,disk);rng=gardenSeed;
   tree(u,v<0?v-54:v,5+rand()*8)
  }
  
+}
+function yardTrees(){
+ let z=(BS+AS)/2,y=YG-.085;
  const grove75=seed56(3304);
  for(const side of [-1,1]){
   for(let v=-80;v<83;v+=2.38+1.51*grove75()){
@@ -1370,6 +1389,7 @@ const gardenSeed=rng;garden63(y,disk);rng=gardenSeed;
  }
 for(let i=0;i<48;i++)tree((i%2?1:-1)*(first.moat.E+(i%2?4:25)+rand()*6),(rand()-.5)*112,6+rand()*6);
 }
+function yard(){yardBase();yardGarden();yardTrees();}
 const sky=new T.Mesh(new T.SphereGeometry(236,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;
 float h50(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n50(vec2 u){vec2 f=fract(u),i=floor(u);f=f*f*(3.-2.*f);return mix(mix(h50(i),h50(i+vec2(1.,0.)),f.x),mix(h50(i+vec2(0.,1.)),h50(i+1.),f.x),f.y);}
@@ -1406,7 +1426,7 @@ function autumn(){
  lp[6]=.001;lp[8]=.018;
  function geom(g,p,c,t){g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(t);g.computeVertexNormals();return g}
  geom(leaf,lp,lc,li);
- const blade=batch(leaf,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),87500);
+ const blade=batch(leaf,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),Q_LOW?32000:Q_MED?48000:87500);
  const radial=(a,l,h)=>new V(Math.cos(a)*l,h,Math.sin(a)*l),bp=[],bc=[],bi=[];
  // Join successive rings without the repeated thick cylinder joints.
  function limb(path,base,tip,N=5){
@@ -1427,6 +1447,7 @@ function autumn(){
  limb(Array.from({length:72},(_,i)=>stem(i*.198)),.171,.007,38);
  for(let j=0;j<7;j++)limb([stem(.68),radial(j*.9,.14,.095),radial(j*.9,.56,.002)],.088,.006,10);
  function spray(p,angle,b,n){
+  n=Q_LOW?Math.max(1,Math.round(n/3)):Q_MED?Math.max(1,Math.round(n/2)):n;
   const tint=.099+.029*b+.014*r();
   for(let k=0;k<n;k++){
    let a=angle+k*2.4+.32*r(),size=.053+r()*.039,bright=.51+.58*b+.14*r();

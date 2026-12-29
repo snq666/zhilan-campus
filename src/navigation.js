@@ -1,3 +1,4 @@
+let pendingDetailTasks=[];
 function build(){
  for(const leaf of leaves56)leaf.traverse(o=>o.dispose?.());
  leaves56.length=lights56.length=0;
@@ -11,7 +12,13 @@ function build(){
  for(let g of sets)g.children.forEach(m=>m.dispose());for(const r of classes)r.lod?.traverse(o=>o.dispose?.());classes=[];sets=[];cloth();
  if(world){for(const o of world.children)if(o.userData.autumn)o.traverse(m=>{m.geometry?.dispose();m.material?.dispose();m.dispose?.()});scene.remove(world);world.children.forEach(o=>{if(o.geometry?.userData.stair)o.geometry.dispose();o.dispose?.()})}
  dapple75.start();
-world=new T.Group();world.matrixAutoUpdate=false;scene.add(world);rng=12577;groups=new Map();plan();for(let i=0;i<=5;i++)standard(i);yard();crown50();indexCeilings85();flush();plant76();mountTracks();autumn();index68();roomSets();for(let r of offices)officeSet(r);
+window.__zlBuildTimes=[];
+const _bt=(n,fn)=>{const t=performance.now();try{fn()}finally{const d=performance.now()-t;window.__zlBuildTimes.push([n,Math.round(d)]);if(d>12)console.debug('[zhilan] build '+n+' '+Math.round(d)+'ms')}};
+pendingDetailTasks=[];
+world=new T.Group();world.matrixAutoUpdate=false;scene.add(world);rng=12577;groups=new Map();
+_bt('plan',plan);
+for(let i=0;i<=5;i++)_bt('standard'+i,()=>standard(i));
+_bt('yardBase',yardBase);_bt('crown50',crown50);_bt('ceilings',indexCeilings85);_bt('flush',flush);_bt('tracks',mountTracks);_bt('autumn',autumn);_bt('index68',index68);
  dapple75.finish();
  // Instance-local matrices are static; articulated parent groups still animate.
  world.traverse(o=>{if(o.isInstancedMesh){o.updateMatrix();o.matrixAutoUpdate=false}});
@@ -20,6 +27,38 @@ lines75.set(BT,AF,I,O);width75.set(BS,AS,(first.moat.C+first.moat.E)/2,H);
 renderer.shadowMap.needsUpdate=true;dirty=true
 }
 build();
+let detailGen=0,detailTasks=[],detailPos=0,detailScheduled=false;
+function cancelBuildDetails(){detailGen++;detailTasks=[];detailPos=0;detailScheduled=false}
+function scheduleBuildDetails(delay){
+ if(detailScheduled)return;detailScheduled=true;const gen=detailGen;
+ setTimeout(()=>{detailScheduled=false;if(gen!==detailGen)return;if(document.hidden){scheduleBuildDetails(800);return}if(typeof flyOrigin97!=='undefined'&&flyOrigin97){scheduleBuildDetails(500);return}runBuildDetails(gen)},delay);
+}
+function runBuildDetails(gen){
+ if(gen!==detailGen)return;const t0=performance.now();
+ try{
+  let ran=false;
+  while(detailPos<detailTasks.length&&performance.now()-t0<6){const __di=detailPos,__dt=performance.now();detailTasks[detailPos++]();ran=true;const __dd=performance.now()-__dt;if(__dd>20)console.debug('[zhilan] detail '+__di+' '+Math.round(__dd)+'ms')}
+  if(ran){try{const __ft=performance.now();flush();dirty=true;if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;const __fd=performance.now()-__ft;if(__fd>20)console.debug('[zhilan] flush '+Math.round(__fd)+'ms @'+detailPos)}catch(err){console.warn('flush details failed',err)}}
+ }catch(err){
+  try{console.warn('后台校园细节加载失败，保留基础画面',err);window.__zlMark&&window.__zlMark('details-failed',String(err&&err.message||err))}catch{}
+  detailTasks=[];try{if(photo48)photo48.startEnhance()}catch{};return;
+ }
+ if(detailPos<detailTasks.length)scheduleBuildDetails(matchMedia('(pointer:coarse)').matches?48:16);
+ else{try{window.__zlMark&&window.__zlMark('details-done')}catch{};try{if(photo48)photo48.startEnhance()}catch{}}
+}
+function startBuildDetails(){
+ cancelBuildDetails();detailTasks=[];
+ for(const _t of pendingDetailTasks)detailTasks.push(_t);
+ for(let st=0;st<4;st++){
+  detailTasks.push(()=>roomSetsStyleHead(st));
+  for(const r of classes)if(r.style===st)detailTasks.push(()=>roomSetsRoom(r));
+ }
+ for(let r of offices) detailTasks.push(()=>officeSet(r));
+ detailTasks.push(()=>yardGarden());
+ detailTasks.push(()=>yardTrees());
+ detailTasks.push(()=>plant76());
+ scheduleBuildDetails(80);
+}
 // Continuous support surfaces. Ground height is tracked separately from the jump arc.
 let jumpsUsed=0;
 let x=0,z=0,y=0,dy=0,v=0,yaw=0,pitch=0,drag=null,ax=0,az=0,bob=0,gait=0,clock=0,keys=new Set(),lastText='',notif,mode='';
@@ -83,6 +122,11 @@ function groundOK(X,Z,landing=false){
  return true;
 }
 
+function headNow(){
+ let h=y+dy+onStage()+wcStep()+(sitting?1.155:lowView?1.18:eye)+bob;
+ if(flight)h-=Math.max(0,h-flight.base-flight.limit)*clamp(flight.remaining/.45,0,1);
+ return h;
+}
 function yardView(){sitting=null;
  stop();flight=null;ground=true;lowView=false;
  x=0;z=(BS+AS)/2+radius53+2.135;y=groundHeight(x,z);jumpsUsed=v=dy=bob=0;yaw=0;pitch=.14;dirty=true;$('tour').hidden=true
@@ -188,7 +232,13 @@ for(const id of ['rise97','sink97']){
  btn.onlostpointercapture=btn.onpointercancel=btn.onpointerup=()=>keys.delete(id)
 }
 function step(dt){
- if(dt>.024){const n=Math.ceil(dt/.024);for(let i=0;i<n;i++)step(dt/n);return}
+ const pf=perfMonitor;
+ if(!pf||!pf.enabled)return stepBody(dt);
+ const t0=pf.beginStep();
+ try{return stepBody(dt)}finally{pf.endStep(t0)}
+}
+function stepBody(dt){
+ if(dt>.024){const n=Math.ceil(dt/.024);for(let i=0;i<n;i++)stepBody(dt/n);return}
  if(sitting){if(ax||az||[...keys].some(k=>/^Key[WASD]$/.test(k)))toggleSeat();return}
  let k=s=>+keys.has(s),r=k('ArrowRight')-k('ArrowLeft'),up=k('ArrowUp')-k('ArrowDown');
  if(r||up)look(r*dt*475,-up*dt*360);
@@ -221,7 +271,7 @@ function step(dt){
 }
 function jump(){
  if(sitting){toggleSeat();return}
- if(flight||!$('editor').hidden||roster.open||jumpsUsed>=2)return;
+ if(flyOrigin97||flight||!$('editor').hidden||roster.open||jumpsUsed>=2)return;
  // Original V7 ground impulse. The air jump replaces vertical speed and keeps current elevation.
  v=jumpsUsed===0?5.04:5.28;if(auditorium()||inClass())v=Math.max(v,5.62);
  jumpsUsed++;dirty=true
@@ -349,7 +399,7 @@ function sector(){
    coordinates. Static furniture is rendered once per set, never per video frame. */
 const photo48=(()=>{
  // Static hemispherical visibility. The atlas is built in campus coordinates, not relative to the eye.
- const res=Math.min(renderer.capabilities.maxTextureSize/4,matchMedia('(pointer:coarse)').matches?1024:2048);
+ const res=Math.min(renderer.capabilities.maxTextureSize/4,QS.res);
  const hemi=new T.WebGLRenderTarget(res*4,res*4,{format:T.RedFormat,depthTexture:new T.DepthTexture(res*4,res*4,T.UnsignedIntType)});
  const horizon=Array.from({length:16},()=>new T.Matrix4()),sunset=horizon.map(()=>new T.Vector3());
  const stamp=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false});
@@ -386,8 +436,8 @@ const photo48=(()=>{
  fragmentShader:`varying vec3 q;void main(){if(q.y>3.28)discard;gl_FragColor=vec4(1.);}`});
  const rt=(w,h)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
  const raw=rt(1,1),avg=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
- if(renderer.capabilities.isWebGL2&&!matchMedia('(pointer:coarse)').matches)raw.samples=Math.min(4,renderer.capabilities.maxSamples);
- const size=matchMedia('(pointer:coarse)').matches?512:1024;
+ if(renderer.capabilities.isWebGL2&&QS.samples>0)raw.samples=Math.min(QS.samples,renderer.capabilities.maxSamples);
+ const size=QS.atlas;
  const cache=Array.from({length:4},()=>({atlas:new T.WebGLRenderTarget(size*4,size*3,{format:T.RedFormat,depthTexture:new T.DepthTexture(size*4,size*3,T.UnsignedIntType)}),
  matrices:Array.from({length:12},()=>new T.Matrix4()),dirs:Array.from({length:12},()=>new T.Vector3())}));
  let count=0;
@@ -456,21 +506,23 @@ const photo48=(()=>{
   float jitter=fract(hash(gl_FragCoord.xy)+frameId*.61803399),ang=jitter*6.28318;
   vec2 ray=vec2(cos(ang),sin(ang));
   float ao=0.;
-  for(int i=0;i<16;i++){
-   float t=(float(i)+.3+jitter*.65)/16.;
+  for(int i=0;i<${QS.ao};i++){
+   float t=(float(i)+.3+jitter*.65)/float(${QS.ao});
    vec3 d=pointAt(v+ray*px*(1.8+(.44*t*t)/(max(.28,dist)*px.y)))-p;
    float len=length(d);
    ao+=max(0.,dot(n,d)/max(.001,len)-.095)*(.94-smoothstep(.015,.64,len)*.94);
    ray=mat2(-.737,.676,-.676,-.737)*ray;
   }
+  ao*=16./float(${QS.ao});
   ao=exp(-ao*.305);
   if(slot<0){
    vec3 wp=vec3(-p.z,p.y,p.x),wn=vec3(-n.z,n.y,n.x);
    float skySum=0.,skyWeight=0.;
-   for(int i=0;i<16;i++){
-    float w=dot(wn,sunset[i]);if(w<.001)continue;
-    vec3 t=(horizon[i]*vec4(wp+wn*.052,1.)).xyz*.5+.5;
-    vec2 uv=(vec2(mod(float(i),4.),floor(float(i)/4.))+t.xy+ray*.00039*sqrt(jitter))*.25;
+   for(int i=0;i<${QS.sky};i++){
+    int ii=i*16/${QS.sky};
+    float w=dot(wn,sunset[ii]);if(w<.001)continue;
+    vec3 t=(horizon[ii]*vec4(wp+wn*.052,1.)).xyz*.5+.5;
+    vec2 uv=(vec2(mod(float(ii),4.),floor(float(ii)/4.))+t.xy+ray*.00039*sqrt(jitter))*.25;
     float v0=step(t.z-.00028,texture2D(hemi,uv).x);
     skySum+=w*v0;skyWeight+=w;ray=vec2(-ray.y,ray.x);
    }
@@ -569,7 +621,7 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
   float corner=1.-.14*exp(-max(0.,edge)*6.)-.14*exp(-abs(room.z-p.y)*6.)-.12*exp(-abs(p.y)*8.);
   vec3 R=reflect(-view,n);
   float windowLight=0.,overhead=0.;
-  for(int i=0;i<12;i++){
+  for(int i=0;i<${QS.room};i++){
    int k=slot*12+i;float cosine=dot(n,ld[k]);if(cosine<.001)continue;
    vec3 t=(lightVP[k]*vec4(p+n*.009,1.)).xyz*.5+.5;
    vec2 cell=vec2(mod(float(i),4.),floor(float(i)/4.));
@@ -578,6 +630,7 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
    if(i<6)windowLight+=vis*cosine;else overhead+=vis*cosine;
    ray=vec2(ray.y,-ray.x);
   }
+  overhead*=6./float(${QS.room}-6);
   float fall=exp(-max(0.,win)*.194);
   float open=1.-.57*smoothstep(.15,1.,curtainClosed);
   vec3 bounce=mix(vec3(.152,.148,.143),vec3(.365,.364,.355),smoothstep(.05,2.,p.y));
@@ -668,9 +721,9 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
  void main(){
   vec3 c=texture2D(acc,v).rgb,bloom=vec3(0.);
   vec2 ray=vec2(.62,.78);
-  for(int i=0;i<20;i++){
+  for(int i=0;i<${QS.bloom};i++){
    vec3 s=texture2D(acc,v+ray*(1.+float(i)*1.9)*px).rgb;
-   bloom+=min(max(s-1.16,vec3(0.)),vec3(1.5))*.0021;
+   bloom+=min(max(s-1.16,vec3(0.)),vec3(1.5))*${(0.042/QS.bloom).toFixed(4)};
    ray=mat2(-.737,.676,-.676,-.737)*ray;
   }
   // Four bilinear taps form a compact spatial filter. No previous frame
@@ -689,7 +742,88 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`,false);
+ const gl48=renderer.getContext();
+ const usePost=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&gl48.getParameter(gl48.MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
  let index=0,active;
+ let enhanced=!usePost, enhanceGen=0, taskList=[], taskPos=0, enhanceScheduled=false;
+ function setEnhanceBadge(mode,text){try{window.__zlBoot&&window.__zlBoot.setEnhance(mode,text)}catch{}}
+ function setEnhanceUniforms(){const screen=first.screen;uniforms.ledHeight63.value=screen.h/2-.0435;uniforms.led56.value.set(I+.185,screen.y,screen.z,screen.w/2-.043);uniforms.north55.value=BT;uniforms.storyH.value=H;uniforms.porch58.value.set(AB,AF,I,(AS-BS)*.5);uniforms.windowPlane51.value=AS+.1125;}
+ let campusStates=null,campusCams=null;
+ function campusSetup(){
+  const blocks=classes.filter(r=>r.fl===0);
+  zones.forEach((v,i)=>{const r=blocks[i];if(!r){v.set(0,0,-20,-1);return}v.set(r.z,-r.c,r.style,(r.isA?6:r.style===0?4:5)*H);bounds[i].set(r.depth*.5-.05,r.width*.5-.035,H-.23,r.winRight?1:-1)});
+  campusStates=world.children.map(o=>[o,o.visible]);
+  const center=V(0,8,0);campusCams=[];
+  const auto=renderer.autoClear;
+  try{renderer.setRenderTarget(hemi);renderer.clear();}finally{renderer.autoClear=auto;renderer.setRenderTarget(null)}
+  for(let i=0;i<16;i++){
+   const h=(i+.7)/16,a=i*2.39996,r=Math.sqrt(1-h*h);sunset[i].set(r*Math.cos(a),h,r*Math.sin(a));
+   const cam=new T.OrthographicCamera(-63,63,63,-63,.1,204);
+   cam.position.copy(center).addScaledVector(sunset[i],98);cam.lookAt(center);cam.updateMatrixWorld();
+   horizon[i].multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);campusCams.push(cam);
+  }
+ }
+ function campusStep(i){
+  const states=campusStates,auto=renderer.autoClear,cam=campusCams[i];
+  try{
+   world.overrideMaterial=stamp;for(const [o] of states)o.visible=o.isInstancedMesh&&o.castShadow;
+   renderer.setRenderTarget(hemi);renderer.autoClear=false;renderer.autoClear=false;
+   hemi.viewport.set(i%4*res,Math.floor(i/4)*res,res,res);
+   renderer.render(world,cam);passes++;
+  }finally{world.overrideMaterial=null;for(const [o,v] of states)o.visible=v;renderer.setRenderTarget(null);renderer.autoClear=auto}
+ }
+ function classStep(style,i){
+  const r=classes.find(r=>r.style===style);if(!r)return;
+  const g=sets[style],slot=cache[style];if(slot.baked===g)return;
+  const {atlas,matrices,dirs}=slot,vis0=g.visible;g.visible=true;g.updateWorldMatrix(true,true);
+  const saved=g.children.map(m=>[m,m.material,m.visible]);
+  const cam=new T.OrthographicCamera(-9,9,9,-9,.1,46),origin=V(0,1.15,0),auto=renderer.autoClear;
+  const turn=new T.Matrix4().extractRotation(g.matrixWorld),sg=r.winRight?1:-1;
+  try{
+   for(const [m,mat] of saved){m.visible=!mat.transparent;m.material=depth}
+   renderer.setRenderTarget(atlas);if(i===0)renderer.clear();renderer.autoClear=false;
+   const a=2.4*i;
+   if(i<6)dirs[i].set(sg,.21+.18*(i%3),[-.79,-.39,-.08,.13,.44,.82][i]).normalize();
+   else dirs[i].set(.67*Math.cos(a),1,.67*Math.sin(a)).normalize();
+   cam.position.copy(origin).addScaledVector(dirs[i],22);cam.lookAt(origin);cam.updateMatrixWorld();
+   matrices[i].multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+   cam.position.applyMatrix4(g.matrixWorld);cam.quaternion.premultiply(new T.Quaternion().setFromRotationMatrix(turn));cam.updateMatrixWorld();
+   atlas.viewport.set(i%4*size,Math.floor(i/4)*size,size,size);
+   renderer.setRenderTarget(atlas);renderer.render(g,cam);
+   if(i===11){slot.baked=g;count++}
+  }finally{g.visible=vis0;for(const [m,mat,vis] of saved){m.material=mat;m.visible=vis}renderer.autoClear=auto;renderer.setRenderTarget(null)}
+ }
+ function makeTasks(){
+  const tasks=[];if(!usePost)return tasks;
+  tasks.push(()=>campusSetup());
+  for(let i=0;i<16;i++)tasks.push(()=>campusStep(i));
+  for(let st=0;st<4;st++){const r=classes.find(r=>r.style===st);if(!r)continue;if(cache[st].baked===sets[st])continue;for(let i=0;i<12;i++)tasks.push(()=>classStep(st,i))}
+  tasks.push(()=>{setEnhanceUniforms();enhanced=true;active=true;dirty=true;renderer.shadowMap.needsUpdate=true;setEnhanceBadge('done','后台画质增强完成')});
+  return tasks;
+ }
+ function scheduleEnhance(delay){
+  if(enhanceScheduled)return;enhanceScheduled=true;const gen=enhanceGen;
+  setTimeout(()=>{enhanceScheduled=false;if(gen!==enhanceGen)return;if(document.hidden){scheduleEnhance(800);return}runEnhanceSlice(gen)},delay);
+ }
+ function runEnhanceSlice(gen){
+  if(gen!==enhanceGen)return;const t0=performance.now();
+  try{
+   while(taskPos<taskList.length&&performance.now()-t0<5)taskList[taskPos++]();
+  }catch(err){
+   try{console.warn('后台画质增强失败，已保留基础画面',err);setEnhanceBadge('failed',String(err&&err.message||err));}catch{}
+   enhanced=true;active=true;taskList=[];return;
+  }
+  if(taskPos<taskList.length)scheduleEnhance(matchMedia('(pointer:coarse)').matches?48:16);
+  else{try{setEnhanceUniforms()}catch{};enhanced=true;active=true;dirty=true;renderer.shadowMap.needsUpdate=true;setEnhanceBadge('done','后台画质增强完成')}
+ }
+ function startEnhance(){
+  if(!usePost){enhanced=true;active=true;renderer.shadowMap.needsUpdate=true;dirty=true;try{setEnhanceBadge('done','基础模式就绪')}catch(e){};return;}
+  cancelEnhance();enhanced=false;active=false;setEnhanceUniforms();
+  taskList=makeTasks();taskPos=0;setEnhanceBadge('baking','后台画质增强中…');scheduleEnhance(60);
+ }
+ function cancelEnhance(){
+  enhanceGen++;taskList=[];taskPos=0;if(enhanceScheduled){enhanceScheduled=false}
+ }
  const halton=(i,b)=>{let v=0,s=1;while(i){s/=b;v+=s*(i%b);i=Math.floor(i/b)}return v};
  function sample(){
   // The interactive view always uses the same native target and MSAA resolve.
@@ -716,14 +850,14 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
  }
  function start(){
   index=0;active=null;
-  if(!renderer.capabilities.isWebGL2||!renderer.extensions.has('EXT_color_buffer_float')){renderer.render(scene,camera);return}
+  if(!usePost||!enhanced){enhanced=!usePost;active=!usePost?true:false;renderer.render(scene,camera);return}
   active=true;sample()
  }
  return {start,sample,bakes:()=>count,skyBakes:()=>passes,prewarm(){
-  if(!renderer.capabilities.isWebGL2||!renderer.extensions.has('EXT_color_buffer_float'))return;
-  bakeCampus();const screen=first.screen;uniforms.ledHeight63.value=screen.h/2-.0435;uniforms.led56.value.set(I+.185,screen.y,screen.z,screen.w/2-.043);uniforms.north55.value=BT;uniforms.storyH.value=H;uniforms.porch58.value.set(AB,AF,I,(AS-BS)*.5);uniforms.windowPlane51.value=AS+.1125;for(let i=0;i<4;i++)bake(classes.find(r=>r.style===i));
-  renderer.shadowMap.needsUpdate=true
- },ready:()=>!!active}
+  if(!usePost){enhanced=true;renderer.shadowMap.needsUpdate=true;return}
+  bakeCampus();setEnhanceUniforms();for(let i=0;i<4;i++)bake(classes.find(r=>r.style===i));
+  enhanced=true;active=true;renderer.shadowMap.needsUpdate=true
+ },startEnhance,cancelEnhance,prepareBase:()=>{if(usePost)setEnhanceUniforms()},ready:()=>!usePost||!!(active&&enhanced),enhanced:()=>enhanced,usePost:()=>usePost}
 })();
 
 

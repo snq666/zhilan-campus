@@ -1,10 +1,18 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>芷兰教学楼</title>
 <style>@@style@@</style></head>
-<body><div id="error">正在载入芷兰教学楼… 如果画面没有出现，请使用开启硬件加速的 Edge 或 Chrome 打开。</div>
+<body><div id="error" role="status" aria-live="polite">
+<div class="load-card">
+<div class="load-title">芷兰教学楼</div>
+<div id="loadStage">正在初始化图形环境…</div>
+<div id="loadDetail" class="load-detail"></div>
+<div class="load-actions"><button id="retryBtn" type="button" hidden>重新尝试</button><button id="compatBtn" type="button" hidden>基础兼容模式</button></div>
+</div>
+</div>
+<div id="enhanceBadge" hidden>后台画质增强中…</div>
 <div id="hud">
 <header style="display:none!important" class="panel"><svg viewBox="0 0 42 46" fill="none" stroke="#ade6fb" stroke-width="1.7" stroke-linecap="round"><path d="M20 42Q17 16 2 14Q4 34 20 42ZM21 40Q24 17 39 14Q38 32 21 40ZM20 32Q13 12 22 4Q28 16 20 32ZM9 41H33"/></svg><div><h1>常德芷兰实验学校</h1><span id="place"></span></div></header>
 <aside class="panel" id="mini" aria-label="切换楼层"><div id="floors"></div></aside>
-<div id="social92"><button class="panel" id="albumOpen" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 4-4 3 3 5-5 5 5"/></svg>我的芷兰</button><button class="panel" id="notesOpen" aria-haspopup="dialog"><svg class="paper88" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M6.5 2.5h11A3.5 3.5 0 0 1 21 6v8h-4.5a3 3 0 0 0-3 3v4.5h-7A3.5 3.5 0 0 1 3 18V6a3.5 3.5 0 0 1 3.5-3.5Z"/><path fill="#fff" d="M15 21v-4a1.5 1.5 0 0 1 1.5-1.5h4Z"/><path d="M7.4 8h9M7.4 11.8H13" stroke="#184153" stroke-width="1.6" stroke-linecap="round"/></svg>留言墙</button></div>
+<div id="social92"><button class="panel" id="qualityBtn" title="切换画质">画质</button><button class="panel" id="albumOpen" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 4-4 3 3 5-5 5 5"/></svg>我的芷兰</button><button class="panel" id="notesOpen" aria-haspopup="dialog"><svg class="paper88" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M6.5 2.5h11A3.5 3.5 0 0 1 21 6v8h-4.5a3 3 0 0 0-3 3v4.5h-7A3.5 3.5 0 0 1 3 18V6a3.5 3.5 0 0 1 3.5-3.5Z"/><path fill="#fff" d="M15 21v-4a1.5 1.5 0 0 1 1.5-1.5h4Z"/><path d="M7.4 8h9M7.4 11.8H13" stroke="#184153" stroke-width="1.6" stroke-linecap="round"/></svg>留言墙</button></div>
 <dialog id="notes87" aria-labelledby="noteTitle">
 <div class="flex"><b id="noteTitle"><svg class="paper88" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M6.5 2.5h11A3.5 3.5 0 0 1 21 6v8h-4.5a3 3 0 0 0-3 3v4.5h-7A3.5 3.5 0 0 1 3 18V6a3.5 3.5 0 0 1 3.5-3.5Z"/><path fill="#fff" d="M15 21v-4a1.5 1.5 0 0 1 1.5-1.5h4Z"/><path d="M7.4 8h9M7.4 11.8H13" stroke="#184153" stroke-width="1.6" stroke-linecap="round"/></svg>留言墙</b><button id="noteClose" aria-label="关闭"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
 <div id="feed87" aria-live="polite"></div>
@@ -31,5 +39,70 @@
 <div class="flex"><span id="rosterTitle"></span><button id="rosterBack">返回教室　×</button></div>
 <div class="caption">讲台方向 ↑</div><img id="seatsShot" alt="当前教室的俯视剖面"><div id="groupMarks"></div>
 </dialog>
+<script>
+(function(){
+  var stageText={boot:'正在初始化图形环境…',core:'正在创建校园场景…',renderer:'正在初始化图形环境…',building:'正在生成校园模型…',stairs:'正在生成校园模型…',terrace:'正在生成校园模型…',grounds:'正在生成校园模型…',landscape:'正在生成校园模型…',navigation:'正在准备光照与导航…',render:'正在准备首次渲染…',perf:'正在准备性能监视器…',community:'正在准备交互功能…','first-render':'正在进行首次渲染…',enter:'已经可以进入校园',enhance:'后台画质增强中…',enhanced:'后台画质增强完成',error:'加载失败',webgl:'WebGL 不受支持',context:'WebGL Context 丢失'};
+  var state={t0:performance.now(),stages:[],current:'boot',ready:false,failed:null,timer:null,timeoutRecovered:false};
+  function $(id){return document.getElementById(id)}
+  function setStage(text,detail){var e=$('loadStage');if(e)e.textContent=text;var d=$('loadDetail');if(d)d.textContent=detail||'';}
+  function mark(name,detail){
+    var t=performance.now(),last=state.stages.length?state.stages[state.stages.length-1].t:state.t0;
+    state.current=name;
+    state.stages.push({name:name,t:t,fromT0:t-state.t0,dt:t-last,detail:detail||''});
+    if(!state.ready && name!=='enter' && name!=='enhance' && name!=='enhanced' && !state.failed) setStage(stageText[name]||('正在'+name+'…'), detail||'');
+    try{console.debug('[zhilan] stage',name,Math.round(t-state.t0)+'ms',detail||'')}catch(e){}
+    return t;
+  }
+  function setEnhance(mode,detail){
+    var b=$('enhanceBadge');
+    if(!b)return;
+    if(mode==='baking'){b.hidden=false;b.textContent=detail||'后台画质增强中…';}
+    else if(mode==='failed'){b.hidden=false;b.textContent='高级光影增强失败，已保留基础画面';setTimeout(function(){b.hidden=true;},6000);}
+    else {b.hidden=true;}
+    if(mode==='baking'||mode==='done'){var st=state.stages;st.push({name:mode==='baking'?'enhance':'enhanced',t:performance.now(),fromT0:performance.now()-state.t0,dt:0,detail:detail||''});}
+  }
+  function ready(){
+    if(state.ready)return; state.ready=true;
+    if(state.timer){clearTimeout(state.timer);state.timer=null;}
+    if(state.failed){state.timeoutRecovered=(state.failed.kind==='timeout');state.failed=null;}
+    var e=$('error');if(e)e.hidden=true;
+    mark('enter','已进入校园，可开始漫游');
+  }
+  function fail(kind,msg,opts){
+    opts=opts||{};
+    state.failed={kind:kind,message:msg,detail:opts.detail||'',stage:state.current,t:performance.now()-state.t0,recoverable:!!opts.recoverable};
+    setStage(stageText[kind]||('加载失败：'+msg), msg);
+    var e=$('error');if(e)e.hidden=false;
+    var r=$('retryBtn'),c=$('compatBtn');if(r)r.hidden=false;if(c)c.hidden=(kind==='webgl');
+    try{console.error('[zhilan] load failure',kind,stage.current,msg)}catch(x){}
+    return state.failed;
+  }
+  function recover(){
+    state.failed=null; var e=$('error');if(e)e.hidden=true;
+    setStage(state.ready?'已经可以进入校园':'正在恢复…','');
+  }
+  function webglCheck(){
+    try{var c=document.createElement('canvas');var gl=c.getContext('webgl2')||c.getContext('webgl');if(!gl)return false;var ext=gl.getExtension('WEBGL_lose_context');if(ext)ext.loseContext();return true;}catch(e){return false;}
+  }
+  var noWebGL=!webglCheck();
+  if(noWebGL){window.__zlNoWebGL=true;fail('webgl','WebGL 不受支持或已被禁用。请开启浏览器硬件加速，或使用较新的 Chrome / Edge / Safari。');}
+  else {state.timer=setTimeout(function(){if(!state.ready && !state.failed)fail('timeout','初始化超过 45 秒仍未完成（当前阶段：'+(stageText[state.current]||state.current)+'）。可能设备性能不足或图形驱动异常，请重试或使用基础兼容模式。');},45000);}
+  window.__zlMark=mark;
+  window.__zlBoot={state:state,mark:mark,ready:ready,fail:fail,recover:recover,setEnhance:setEnhance,webgl:!noWebGL};
+  var r=$('retryBtn');if(r)r.addEventListener('click',function(){location.reload();});
+  var c=$('compatBtn');if(c)c.addEventListener('click',function(){try{localStorage.setItem('ZL.quality','low');}catch(e){}var u=new URL(location.href);u.searchParams.set('q','low');location.href=u.href;});
+  window.addEventListener('error',function(ev){
+    if(state.failed&&state.failed.kind==='webgl')return;
+    var msg=(ev&&ev.message)||'脚本错误'; var where=(ev&&ev.filename)?(' @ '+ev.filename+':'+(ev.lineno||0)):'';
+    if(!state.ready) fail('error',msg+where);
+    else {try{console.error('[zhilan] runtime error',msg+where)}catch(x){}}
+  });
+  window.addEventListener('unhandledrejection',function(ev){
+    var msg=(ev&&ev.reason&&(ev.reason.message||String(ev.reason)))||'异步错误';
+    if(!state.ready) fail('error',msg);
+  });
+  mark('boot','HTML 已解析');
+})();
+</script>
 @@scripts@@
 </body></html>
