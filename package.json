@@ -1,0 +1,15 @@
+{
+  "name": "zhilan-campus",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node tools/build.cjs",
+    "start": "node server/local.mjs",
+    "test": "node tools/build.cjs --check && node --test tests/community.test.mjs",
+    "test:walk": "node tests/walk.cjs",
+    "bake": "node tools/bake.cjs"
+  }
+}
