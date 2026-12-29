@@ -32,6 +32,8 @@ const MIN_RENDER_PX=.75;
 let dynPxScale=1;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
+try{window.__zlDiag&&window.__zlDiag.bind(renderer)}catch(e){}
+const POST_OK=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&renderer.getContext().getParameter(renderer.getContext().MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
 try{window.__zlMark&&window.__zlMark('renderer');}catch(e){}
 // Keep the control scheme stable across rotation and window resizing.
 const phone98=!!navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
@@ -65,6 +67,7 @@ function resize(){
 // Inverse of the clockwise rotation, for both look and movement.
 function viewDelta99(dx,dy){return rotated99?[dy,-dx]:[dx,dy]}
 let dirty=true;let perfMonitor=null;resize();addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){dirty=true;try{renderer.shadowMap.needsUpdate=true}catch(e){}}try{window.__zlDiag&&window.__zlDiag.mark('visibility',document.hidden?'hidden':'visible')}catch(e){}});try{addEventListener('pageshow',()=>{dirty=true})}catch(e){}
 renderer.shadowMap.enabled=!Q_LOW;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
 scene.matrixAutoUpdate=false;scene.background=new T.Color(0xbcdff6);scene.fog=new T.FogExp2(0xd9e7ef,.00385);
 scene.add(new T.HemisphereLight(0xdeedff,0xffefd8,1.69));
@@ -254,6 +257,7 @@ function glaze75(m,sash=false){
 // World-space, baked once on build. Use real crown centres and the scene's sun vector.
 // Store the transmittance mask in one channel on WebGL 2, not in the static colour maps.
 const dapple75=(()=>{
+ if(!POST_OK){const t=new T.DataTexture(new Uint8Array(4),1,1,T.RedFormat);t.needsUpdate=true;return {start(){},stem(){},crown(){},finish(){},out:t}}
  const N=2048,span=180,S=N/span,gl2=renderer.capabilities.isWebGL2;
  const make=(n,read=false)=>{const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d',{willReadFrequently:read})};
  const ink=make(N,gl2),out=gl2?new T.DataTexture(new Uint8Array(N*N),N,N,T.RedFormat):new T.CanvasTexture(ink.canvas);

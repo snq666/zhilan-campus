@@ -111,7 +111,12 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
       perfGpuInitCount: perfMonitor.gpuInitCount,
       autoReset: renderer.info.autoReset,
       hudHidden: document.getElementById('perfHud').hidden,
-      toggleExists: !!document.getElementById('perfToggle')
+      toggleExists: !!document.getElementById('perfToggle'),
+      diag: typeof window.__zlDiag === 'object',
+      diagEvents: (window.__zlDiag ? window.__zlDiag.events.map(e => e.name) : []),
+      diagSnap: window.__zlDiag ? window.__zlDiag.snapshot() : null,
+      diagExportOk: (() => { try { const o = JSON.parse(window.__zlDiag.export()); return !!(o && Array.isArray(o.events) && o.device && o.snapshot); } catch (e) { return false; } })(),
+      photoUsePost: typeof photo48 === 'object' && photo48.usePost ? photo48.usePost() : null
     })`);
     assert.equal(st.quality, 'low');
     assert.deepEqual(st.canvas, [390, 844]);
@@ -132,6 +137,15 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(st.autoReset, true);
     assert.equal(st.hudHidden, true);
     assert.equal(st.toggleExists, true);
+    assert.equal(st.diag, true);
+    assert.ok(st.diagEvents.includes('build-done'), JSON.stringify(st.diagEvents));
+    assert.ok(st.diagEvents.includes('enter'));
+    assert.ok(st.diagSnap && st.diagSnap.geometries > 0 && st.diagSnap.textures > 0);
+    assert.equal(st.diagExportOk, true);
+    assert.equal(st.photoUsePost, false);
+    const diagShow = await ev(`(() => { window.__zlDiag.show(); const shown = !!(document.getElementById('zlDiagPanel') && !document.getElementById('zlDiagPanel').hidden); window.__zlDiag.hide(); const hidden = document.getElementById('zlDiagPanel').hidden; return {shown, hidden}; })()`);
+    assert.equal(diagShow.shown, true);
+    assert.equal(diagShow.hidden, true);
 
     const flight = await ev(`(() => {
       switchFly97();

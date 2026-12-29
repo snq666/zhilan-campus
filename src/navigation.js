@@ -1,5 +1,6 @@
 let pendingDetailTasks=[];
 function build(){
+ try{window.__zlDiag&&window.__zlDiag.mark('build-start','floor=init')}catch(e){}
  for(const leaf of leaves56)leaf.traverse(o=>o.dispose?.());
  leaves56.length=lights56.length=0;
  for(const w of washWindows)for(const leaf of w.panes)leaf.traverse(o=>o.dispose?.());
@@ -25,6 +26,7 @@ _bt('yardBase',yardBase);_bt('crown50',crown50);_bt('ceilings',indexCeilings85);
 
 lines75.set(BT,AF,I,O);width75.set(BS,AS,(first.moat.C+first.moat.E)/2,H);
 renderer.shadowMap.needsUpdate=true;dirty=true
+ try{window.__zlDiag&&window.__zlDiag.mark('build-done','floor=init')}catch(e){}
 }
 build();
 let detailGen=0,detailTasks=[],detailPos=0,detailScheduled=false;
@@ -398,6 +400,15 @@ function sector(){
 /* Classroom-only light field. 12 orthographic visibility maps in local classroom
    coordinates. Static furniture is rendered once per set, never per video frame. */
 const photo48=(()=>{
+ const gl48=renderer.getContext();
+ const usePost=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&gl48.getParameter(gl48.MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
+ if(!usePost){
+  let enhanced=true;
+  return {start(){renderer.render(scene,camera)},sample(){},bakes:()=>0,skyBakes:()=>0,
+   prewarm(){renderer.shadowMap.needsUpdate=true;},cancelEnhance(){},prepareBase(){},
+   startEnhance(){enhanced=true;dirty=true;renderer.shadowMap.needsUpdate=true;try{window.__zlBoot&&window.__zlBoot.setEnhance('done','基础模式就绪')}catch(e){}},
+   ready:()=>true,enhanced:()=>enhanced,usePost:()=>false};
+ }
  // Static hemispherical visibility. The atlas is built in campus coordinates, not relative to the eye.
  const res=Math.min(renderer.capabilities.maxTextureSize/4,QS.res);
  const hemi=new T.WebGLRenderTarget(res*4,res*4,{format:T.RedFormat,depthTexture:new T.DepthTexture(res*4,res*4,T.UnsignedIntType)});
@@ -742,8 +753,6 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`,false);
- const gl48=renderer.getContext();
- const usePost=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&gl48.getParameter(gl48.MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
  let index=0,active;
  let enhanced=!usePost, enhanceGen=0, taskList=[], taskPos=0, enhanceScheduled=false;
  function setEnhanceBadge(mode,text){try{window.__zlBoot&&window.__zlBoot.setEnhance(mode,text)}catch{}}

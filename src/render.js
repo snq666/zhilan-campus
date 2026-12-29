@@ -27,7 +27,7 @@ function animate(t){
  }finally{try{if(pf)pf.endFrame(t)}catch{}}
  requestAnimationFrame(animate)
 }
-function floorTo(i){if(flyOrigin97)switchFly97();sitting=null;
+function _floorTo(i){if(flyOrigin97)switchFly97();sitting=null;
  if(inOffice()?.west&&i===-1){
   stop();ground=true;x=first.west.dx;z=BT+1.82;y=groundHeight(x,z);
   yaw=0;pitch=-.08;dy=v=bob=jumpsUsed=0;dirty=true;return
@@ -44,6 +44,7 @@ function floorTo(i){if(flyOrigin97)switchFly97();sitting=null;
  else{stop();y=target;jumpsUsed=dy=v=0;dirty=true}
  message(i===5?'A 栋 · 七楼（不接 B 栋）':'已切换至 '+(i+2)+' 楼')
 }
+function floorTo(i){const t0=performance.now();try{window.__zlDiag&&window.__zlDiag.mark('floor-switch','to='+i+' from='+level())}catch(e){}try{return _floorTo(i)}finally{try{window.__zlDiag&&window.__zlDiag.mark('floor-done','to='+i+' '+Math.round(performance.now()-t0)+'ms')}catch(e){}}}
 for(let i=-1;i<=5;i++){let b=document.createElement('button');b.textContent=(i+2)+'F';b.onclick=()=>floorTo(i);$('floors').append(b)}
 function toggleFull(){try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>message('请按 F11 全屏'))}catch{message('请按 F11 全屏')}}
 function lock(){try{canvas.requestPointerLock()?.catch(()=>message('可按住鼠标拖动环视'))}catch{message('可按住鼠标拖动环视')}}

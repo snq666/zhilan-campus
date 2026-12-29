@@ -372,11 +372,36 @@ function dust86(g,w,h,R){
 }
 function lesson68(r,rear=false){
  const n=r.serial68,ix=(n*7)%12,k=1+Math.floor(n/12),theme=(n*5+r.fl)%themes68.length;
+ // Mobile / compact tiers share a small bounded set of blackboard textures instead
+ // of creating and retaining one 1536x480 CanvasTexture per classroom/rear pair.
+ // This was the largest iOS memory spike when details were built or floors changed.
+ const compact=Q_LOW||phone98||Q_MED;
+ if(compact){
+  const slots=Q_LOW||phone98?4:8;
+  const slot=(Q_LOW||phone98?((n*5+r.fl)%slots):theme)%slots;
+  const key=(rear?'theme68:c'+slot:'chalk68:c'+slot);
+  if(cache.has(key))return cache.get(key);
+  const w=Q_LOW||phone98?768:1024,h=Q_LOW||phone98?240:320;
+  const keep=rng;rng=(rear?theme:n)*2531+77;
+  const m=material(key,w,h,(g,w,h)=>{
+   g.drawImage(chalk(rear?true:false,false).map.image,0,0,w,h);
+   g.scale(w/1536,h/480);const R=seed56(n*293+39);
+   if(rear){
+    const [head,sub]=themes68[theme].split('|');
+    g.strokeStyle=['#a1d6cf','#e0c588','#d1ada2'][theme%3];g.lineWidth=3;g.strokeRect(22,21,1492,438);
+    hand86(g,head,768,222,108,910,'#fff3c3',R,true);
+    hand86(g,sub,768,321,47,934,'#e4f9f6',R,true);
+   }else{
+    const notes=courses68[ix];
+    for(let i=0;i<3;i++)hand86(g,String(notes[i]).replace('@',k+''),28,88+i*80,40,700,i===0?'#ffdc96':'#eff4e7e8',R);
+   }
+  },false);
+  rng=keep;m.name=rear?'rear68':'front68';return m;
+ }
  const key=rear?'theme68:'+theme:'chalk68:'+r.id;
  if(cache.has(key))return cache.get(key);
  const keep=rng;rng=(rear?theme:n)*2531+77;
- const m=material(key,1536,480,(g,w,h)=>{
-  g.drawImage(chalk(true,false).map.image,0,0,w,h);if(!subjects79(r))return;
+ const m=material(key,1536,480,(g,w,h)=>{g.drawImage(chalk(true,false).map.image,0,0,w,h);if(!subjects79(r))return;
   g.scale(w/1536,h/480);const R=seed56(n*293+39);
   if(rear){
    const [head,sub]=themes68[theme].split('|');

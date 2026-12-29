@@ -301,7 +301,7 @@ function storeView(j,enter=false){
  return [r.s*(AB+(enter?.89:-1.63)),r.doorZ,r.y,r.s*PI/2,enter?-.386:-.219]
 }
 function focusStores(){
- const here=inStore();if(here&&!here.inside){here.inside=storeInterior(here);here.root.add(here.inside)}
+ const here=inStore();if(here&&!here.inside){try{window.__zlDiag&&window.__zlDiag.mark('store-interior-start','')}catch(e){};here.inside=storeInterior(here);here.root.add(here.inside);try{window.__zlDiag&&window.__zlDiag.mark('store-interior-done','')}catch(e){}}
  for(const r of stores){
   r.root.visible=!ground&&r.f===level()&&Math.abs(x-r.s*AB)<22&&Math.abs(z-r.z)<23;
   if(r.inside)r.inside.visible=r.open>0||here===r
@@ -642,9 +642,15 @@ function stuckWC(){
  if(hy>r.y+.01&&hy<r.y+2.34)return r
 }
 function focusWC(){
+ const here=inWC();
  for(let r of toilets){
   r.root.visible=r.f===(ground?-1:level())&&Math.abs(x-r.x)<11&&Math.abs(z-r.z)<r.d+6;
-  if(r.root.visible&&!r.loaded)wcInterior(r)
+  if(r.root.visible&&!r.loaded){
+   if(phone98&&here!==r)continue;
+   try{window.__zlDiag&&window.__zlDiag.mark('wc-interior-start',r.name)}catch(e){}
+   wcInterior(r);
+   try{window.__zlDiag&&window.__zlDiag.mark('wc-interior-done',r.name)}catch(e){}
+  }
  }
 }
 function wcDoor(){

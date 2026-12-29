@@ -51,6 +51,7 @@
     state.stages.push({name:name,t:t,fromT0:t-state.t0,dt:t-last,detail:detail||''});
     if(!state.ready && name!=='enter' && name!=='enhance' && name!=='enhanced' && !state.failed) setStage(stageText[name]||('正在'+name+'…'), detail||'');
     try{console.debug('[zhilan] stage',name,Math.round(t-state.t0)+'ms',detail||'')}catch(e){}
+    try{window.__zlDiag&&window.__zlDiag.mark(name,detail||'')}catch(e){}
     return t;
   }
   function setEnhance(mode,detail){
@@ -75,6 +76,7 @@
     var e=$('error');if(e)e.hidden=false;
     var r=$('retryBtn'),c=$('compatBtn');if(r)r.hidden=false;if(c)c.hidden=(kind==='webgl');
     try{console.error('[zhilan] load failure',kind,stage.current,msg)}catch(x){}
+    try{window.__zlDiag&&window.__zlDiag.mark('load-fail',kind+': '+msg)}catch(x){}
     return state.failed;
   }
   function recover(){
