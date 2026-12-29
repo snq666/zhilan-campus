@@ -1,3 +1,5 @@
+const NODE_MAJOR=Number(process.versions.node.split('.')[0]);
+if(NODE_MAJOR<24){console.error('zhilan-campus 需要 Node.js 24 或更高版本（当前 '+process.version+'）。请升级 Node.js 后重试。');process.exit(1);}
 const fs=require('fs'),T=require('../vendor/three.min.js'),geo=Function('T',fs.readFileSync('src/figure.js','utf8')+';return carve52(T)')(T);
 const p=geo.attributes.position.array,n=geo.attributes.normal.array,id=geo.index.array,N=p.length/3;
 console.log(N,id.length/3,geo.userData.parts);

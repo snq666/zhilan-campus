@@ -1,3 +1,5 @@
+const NODE_MAJOR=Number(process.versions.node.split('.')[0]);
+if(NODE_MAJOR<24){console.error('zhilan-campus 需要 Node.js 24 或更高版本（当前 '+process.version+'）。请升级 Node.js 后重试。');process.exit(1);}
 const fs=require('node:fs'),read=p=>fs.readFileSync(p,'utf8').replace(/\r/g,'');
 const order=["core","building","stairs","terrace","grounds","landscape","navigation","render","perf","community"];
 const source=order.map(name=>{

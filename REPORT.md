@@ -38,7 +38,7 @@
 |---|---|---|
 | `node tools/build.cjs` | 通过 | 生成 index.html；最近一次构建成功（见构建输出） |
 | `node tools/build.cjs --check` | 通过 | 源码与 index.html 一致 |
-| `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 4 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
+| `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 5 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
 | 运行时测试内：低档加载/画质/阴影/DPR | 通过 | 390×844 DPR3 模拟，画质 low 解析正确 |
 | 运行时测试内：飞行切换/移动/上升/退出返回原点 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后坐标/高度回到起飞点 |
 | 运行时测试内：性能统计 | 通过 | 默认 `autoReset===true`、监视器关闭时不包装；开启后 `autoReset===false` 并采样；关闭后恢复；`calcStats` 含 RAF FPS/实际渲染帧/调用数口径；空闲帧不启动 GPU Query |
@@ -160,7 +160,7 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 ## 10. 自动化测试结果
 
 - `node tools/build.cjs --check`：通过（生成物与源码一致）。
-- `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs`：4 个测试全通过（本轮审查修正后再次执行）；运行时测试约 8s（`EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 可指定浏览器；找不到/启动失败会打印原因并保留 stderr/控制台错误）。
+- `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs`：5 个测试全通过（本轮审查修正后再次执行）；运行时测试约 8s（`EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 可指定浏览器；找不到/启动失败会打印原因并保留 stderr/控制台错误）。
 - `npm run test:all` 提供同一组合运行入口。
 
 ## 11. 浏览器测试结果
@@ -215,3 +215,9 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 5. **测试与可移植性**：`tests/runtime.test.mjs` 支持 `EDGE_PATH` / `CHROME_PATH` / `BROWSER_PATH` 与平台常见路径探测，启动失败输出明确原因，失败时附加浏览器 stderr 与控制台错误；补充默认关闭、开启采样、关闭恢复、重复开关不重复包装、空闲/失焦不误判、DPR 下限与低档 antialias 断言。
 6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；真实手机与手机 GPU 纹理闪烁/多指/iOS Safari 仍未实测，需按第 E 节路线在真机验证。
 7. **提交信息**：本轮代码/文档修正提交 `81a73a864c6835b9c13e8bb641ba6c059a87ff17`，父提交 `60eeea707792a4a74490cd9838d7de2d592f119b`；分支 `feat/mobile-performance-stability`。
+
+## 16. Node.js 24+ 环境要求
+
+- `package.json` 的 `engines.node` 为 `>=24`，README 与 REPORT 均要求 Node.js 24+；当前本机测试环境为 `v24.19.0`。
+- 为防止旧版 Node 直接抛出 `node:sqlite` 等底层错误，已在 `tools/build.cjs`、`tools/bake.cjs` 启动处加入版本检查；`server/local.mjs` 改为延迟加载 `node:sqlite`，在 Node <24 时先输出明确的中文升级提示并退出（作为模块导入时抛出明确错误）。
+- `tests/lan.test.mjs` 增加 `nodeVersionOk` 与最低版本 24 的断言。

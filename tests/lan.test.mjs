@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
-import { localServer, allowedHost, parseServerArgs, lanIPv4s } from '../server/local.mjs';
+import { localServer, allowedHost, parseServerArgs, lanIPv4s, nodeVersionOk, MIN_NODE_MAJOR } from '../server/local.mjs';
 
 function rawRequest(port, path, host) {
   return new Promise((resolve, reject) => {
@@ -86,4 +86,12 @@ test('local server localhost, LAN host, static, 404, traversal, API', async t =>
   assert.equal(created.status, 201);
   const denied = await apiPost({ body: '跨站' }, { origin: 'http://evil.example', 'content-type': 'application/json' });
   assert.equal(denied.status, 403);
+});
+
+test('Node.js >= 24 runtime requirement', () => {
+  assert.equal(MIN_NODE_MAJOR, 24);
+  assert.equal(nodeVersionOk('v24.0.0'), true);
+  assert.equal(nodeVersionOk('v24.19.0'), true);
+  assert.equal(nodeVersionOk('v23.11.0'), false);
+  assert.equal(nodeVersionOk('v20.18.0'), false);
 });

@@ -1,9 +1,22 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { api } from './api.mjs';
+
+export const MIN_NODE_MAJOR=24;
+export function nodeVersionOk(version=process.version){
+ const m=/^v?(\d+)/.exec(String(version||''));
+ return !!m&&Number(m[1])>=MIN_NODE_MAJOR;
+}
+const NODE_OK=nodeVersionOk();
+if(!NODE_OK){
+ const msg=`zhilan-campus 需要 Node.js ${MIN_NODE_MAJOR} 或更高版本（当前 ${process.version}）。请升级 Node.js 后重试。`;
+ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){console.error(msg);process.exit(1);}
+ throw new Error(msg);
+}
+const require=createRequire(import.meta.url);
 
 function isIPv4(host){
  const parts=host.split('.');
@@ -45,6 +58,7 @@ export function parseServerArgs(argv, env=process.env){
 }
 
 export function localServer(path=':memory:'){
+ const { DatabaseSync }=require('node:sqlite');
  const db=new DatabaseSync(path);
  db.exec('PRAGMA foreign_keys=ON;');
  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
