@@ -326,8 +326,16 @@ document.documentElement.setAttribute('data-quality',quality);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
 try{window.__zlMark&&window.__zlMark('renderer');}catch(e){}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{window.__zlMark&&window.__zlMark('context-lost');}catch(x){}try{window.__zlBoot&&window.__zlBoot.fail('context','WebGL 上下文丢失（设备显存或驱动异常），正在等待恢复…',{recoverable:true,showCompat:false});}catch(x){}});
-canvas.addEventListener('webglcontextrestored',()=>{try{window.__zlMark&&window.__zlMark('context-restored');}catch(x){}dirty=true;try{renderer.shadowMap.needsUpdate=true;}catch(x){}try{window.__zlBoot&&window.__zlBoot.recover();}catch(x){}});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{window.__zlMark&&window.__zlMark('context-lost');}catch(x){}try{
+ const b=window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.ready;
+ if(b){
+  try{clearTimeout(window.__zlContextTimer);window.__zlContextTimer=setTimeout(()=>{try{if(renderer.getContext().isContextLost()){window.__zlBoot.fail('context','WebGL 上下文丢失且未能自动恢复，请重试或使用基础兼容模式。',{recoverable:true,showCompat:true});}}catch(y){}},6000);}catch(y){}
+  try{const badge=document.getElementById('enhanceBadge');if(badge){badge.hidden=false;badge.textContent='图形上下文丢失，正在恢复画面…';badge.dataset.contextLost='1';}}catch(y){}
+ }else{
+  window.__zlBoot&&window.__zlBoot.fail('context','WebGL 上下文丢失（设备显存或驱动异常），正在等待恢复…',{recoverable:true,showCompat:false});
+ }
+}catch(x){}});
+canvas.addEventListener('webglcontextrestored',()=>{try{window.__zlMark&&window.__zlMark('context-restored');}catch(x){}try{clearTimeout(window.__zlContextTimer);const badge=document.getElementById('enhanceBadge');if(badge&&badge.dataset.contextLost){badge.hidden=true;delete badge.dataset.contextLost;}}catch(y){}dirty=true;try{renderer.shadowMap.needsUpdate=true;}catch(x){}try{if(typeof photo48!=='undefined'&&photo48&&photo48.usePost&&photo48.usePost()){photo48.start();}}catch(x){}try{window.__zlBoot&&window.__zlBoot.recover();}catch(x){}});
 function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?86:73;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.75,Math.min(QS.px,devicePixelRatio||1,QS.maxW/innerWidth)));renderer.setSize(innerWidth,innerHeight,false);dirty=true}
 let dirty=true;let perfMonitor=null;resize();addEventListener('resize',resize);
 renderer.shadowMap.enabled=!Q_LOW;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
@@ -1717,7 +1725,7 @@ function focusRooms(){
   for(let r of classes)if(r.style===i&&r.fl===level()){
    let d=Math.hypot(x-r.c,z-r.z);if(d<dist){best=r;dist=d}
   }
-  let g=sets[i];if(!g)continue;g.visible=Q_LOW?(!!here&&best===here):(!flight&&!inOffice()&&!!best&&dist<13&&(!here||best===here));for(let r of classes)if(r.style===i&&r.lod)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
+  let g=sets[i];if(!g)continue;g.visible=Q_LOW?(!!here&&best===here&&!freeFly):(!flight&&!inOffice()&&!!best&&dist<13&&(!here||best===here));for(let r of classes)if(r.style===i&&r.lod)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
   g.userData.room=best;if(g.visible){bind68(g,best);g.position.set(best.c,best.y,best.z);g.rotation.y=-best.k*PI/2}
  }
  $('classTools').hidden=!here;$('seatsView').hidden=!here?.isA;
@@ -3121,7 +3129,7 @@ function officeSet(r){
  let g=compileSet();for(let p of r.stations)g.add(p.seat);officeLight67(r,g);g.position.set(c,y,front);g.rotation.y=dir===1?0:PI;r.group=g;world.add(g)
 }
 function focusOffices(){
- const here=inOffice();$('chairKey').hidden=!here;if(here)$('chairLabel').textContent=here.tucked?'拉出椅子':'收起椅子';for(let r of offices)if(r.group)r.group.visible=(!here||here===r)&&!inClass()&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
+ const here=inOffice();$('chairKey').hidden=!here;if(here)$('chairLabel').textContent=here.tucked?'拉出椅子':'收起椅子';for(let r of offices)if(r.group)r.group.visible=(!here||here===r)&&!inClass()&&!freeFly&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
 }
 
 
@@ -7650,6 +7658,7 @@ function yardBase(){
  console.debug('[yard] loop1',Math.round(performance.now()-_yt0));
  rect(yardMat,-I,I,z-1.5,z+1.5,y,.028);
  rect(yardMat,-1.45,1.45,BS,AS,y,.03);
+ {const _rngPool=rng;pool52(y,z,disk);rng=_rngPool;}
 
 console.debug('[yard] end',Math.round(performance.now()-_yt0));
 }
@@ -7673,7 +7682,7 @@ function yardGarden(){
    groundShade(xx,zz,3,2.5)
  }
 }
- pool52(y,z,disk);
+ for(let i=0;i<76*3+44*6;i++)rand();
  layoutSeed75("outer");
 const gardenSeed=rng;garden63(y,disk);rng=gardenSeed;
  for(let i=0;i<40;i++){
@@ -8011,7 +8020,7 @@ let detailGen=0,detailTasks=[],detailPos=0,detailScheduled=false;
 function cancelBuildDetails(){detailGen++;detailTasks=[];detailPos=0;detailScheduled=false}
 function scheduleBuildDetails(delay){
  if(detailScheduled)return;detailScheduled=true;const gen=detailGen;
- setTimeout(()=>{detailScheduled=false;if(gen!==detailGen)return;if(document.hidden){scheduleBuildDetails(800);return}runBuildDetails(gen)},delay);
+ setTimeout(()=>{detailScheduled=false;if(gen!==detailGen)return;if(document.hidden){scheduleBuildDetails(800);return}if(typeof freeFly!=='undefined'&&freeFly){scheduleBuildDetails(500);return}runBuildDetails(gen)},delay);
 }
 function runBuildDetails(gen){
  if(gen!==detailGen)return;const t0=performance.now();

@@ -1341,6 +1341,7 @@ function yardBase(){
  console.debug('[yard] loop1',Math.round(performance.now()-_yt0));
  rect(yardMat,-I,I,z-1.5,z+1.5,y,.028);
  rect(yardMat,-1.45,1.45,BS,AS,y,.03);
+ {const _rngPool=rng;pool52(y,z,disk);rng=_rngPool;}
 
 console.debug('[yard] end',Math.round(performance.now()-_yt0));
 }
@@ -1364,7 +1365,7 @@ function yardGarden(){
    groundShade(xx,zz,3,2.5)
  }
 }
- pool52(y,z,disk);
+ for(let i=0;i<76*3+44*6;i++)rand();
  layoutSeed75("outer");
 const gardenSeed=rng;garden63(y,disk);rng=gardenSeed;
  for(let i=0;i<40;i++){

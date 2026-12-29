@@ -29,7 +29,7 @@ let detailGen=0,detailTasks=[],detailPos=0,detailScheduled=false;
 function cancelBuildDetails(){detailGen++;detailTasks=[];detailPos=0;detailScheduled=false}
 function scheduleBuildDetails(delay){
  if(detailScheduled)return;detailScheduled=true;const gen=detailGen;
- setTimeout(()=>{detailScheduled=false;if(gen!==detailGen)return;if(document.hidden){scheduleBuildDetails(800);return}runBuildDetails(gen)},delay);
+ setTimeout(()=>{detailScheduled=false;if(gen!==detailGen)return;if(document.hidden){scheduleBuildDetails(800);return}if(typeof freeFly!=='undefined'&&freeFly){scheduleBuildDetails(500);return}runBuildDetails(gen)},delay);
 }
 function runBuildDetails(gen){
  if(gen!==detailGen)return;const t0=performance.now();

@@ -500,7 +500,7 @@ function focusRooms(){
   for(let r of classes)if(r.style===i&&r.fl===level()){
    let d=Math.hypot(x-r.c,z-r.z);if(d<dist){best=r;dist=d}
   }
-  let g=sets[i];if(!g)continue;g.visible=Q_LOW?(!!here&&best===here):(!flight&&!inOffice()&&!!best&&dist<13&&(!here||best===here));for(let r of classes)if(r.style===i&&r.lod)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
+  let g=sets[i];if(!g)continue;g.visible=Q_LOW?(!!here&&best===here&&!freeFly):(!flight&&!inOffice()&&!!best&&dist<13&&(!here||best===here));for(let r of classes)if(r.style===i&&r.lod)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
   g.userData.room=best;if(g.visible){bind68(g,best);g.position.set(best.c,best.y,best.z);g.rotation.y=-best.k*PI/2}
  }
  $('classTools').hidden=!here;$('seatsView').hidden=!here?.isA;
@@ -1904,7 +1904,7 @@ function officeSet(r){
  let g=compileSet();for(let p of r.stations)g.add(p.seat);officeLight67(r,g);g.position.set(c,y,front);g.rotation.y=dir===1?0:PI;r.group=g;world.add(g)
 }
 function focusOffices(){
- const here=inOffice();$('chairKey').hidden=!here;if(here)$('chairLabel').textContent=here.tucked?'拉出椅子':'收起椅子';for(let r of offices)if(r.group)r.group.visible=(!here||here===r)&&!inClass()&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
+ const here=inOffice();$('chairKey').hidden=!here;if(here)$('chairLabel').textContent=here.tucked?'拉出椅子':'收起椅子';for(let r of offices)if(r.group)r.group.visible=(!here||here===r)&&!inClass()&&!freeFly&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
 }
 
 

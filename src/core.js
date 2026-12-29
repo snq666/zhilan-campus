@@ -26,8 +26,16 @@ document.documentElement.setAttribute('data-quality',quality);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
 try{window.__zlMark&&window.__zlMark('renderer');}catch(e){}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{window.__zlMark&&window.__zlMark('context-lost');}catch(x){}try{window.__zlBoot&&window.__zlBoot.fail('context','WebGL 上下文丢失（设备显存或驱动异常），正在等待恢复…',{recoverable:true,showCompat:false});}catch(x){}});
-canvas.addEventListener('webglcontextrestored',()=>{try{window.__zlMark&&window.__zlMark('context-restored');}catch(x){}dirty=true;try{renderer.shadowMap.needsUpdate=true;}catch(x){}try{window.__zlBoot&&window.__zlBoot.recover();}catch(x){}});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{window.__zlMark&&window.__zlMark('context-lost');}catch(x){}try{
+ const b=window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.ready;
+ if(b){
+  try{clearTimeout(window.__zlContextTimer);window.__zlContextTimer=setTimeout(()=>{try{if(renderer.getContext().isContextLost()){window.__zlBoot.fail('context','WebGL 上下文丢失且未能自动恢复，请重试或使用基础兼容模式。',{recoverable:true,showCompat:true});}}catch(y){}},6000);}catch(y){}
+  try{const badge=document.getElementById('enhanceBadge');if(badge){badge.hidden=false;badge.textContent='图形上下文丢失，正在恢复画面…';badge.dataset.contextLost='1';}}catch(y){}
+ }else{
+  window.__zlBoot&&window.__zlBoot.fail('context','WebGL 上下文丢失（设备显存或驱动异常），正在等待恢复…',{recoverable:true,showCompat:false});
+ }
+}catch(x){}});
+canvas.addEventListener('webglcontextrestored',()=>{try{window.__zlMark&&window.__zlMark('context-restored');}catch(x){}try{clearTimeout(window.__zlContextTimer);const badge=document.getElementById('enhanceBadge');if(badge&&badge.dataset.contextLost){badge.hidden=true;delete badge.dataset.contextLost;}}catch(y){}dirty=true;try{renderer.shadowMap.needsUpdate=true;}catch(x){}try{if(typeof photo48!=='undefined'&&photo48&&photo48.usePost&&photo48.usePost()){photo48.start();}}catch(x){}try{window.__zlBoot&&window.__zlBoot.recover();}catch(x){}});
 function resize(){camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?86:73;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.75,Math.min(QS.px,devicePixelRatio||1,QS.maxW/innerWidth)));renderer.setSize(innerWidth,innerHeight,false);dirty=true}
 let dirty=true;let perfMonitor=null;resize();addEventListener('resize',resize);
 renderer.shadowMap.enabled=!Q_LOW;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
