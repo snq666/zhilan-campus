@@ -9,3 +9,7 @@ node_modules/
 .DS_Store
 figure-preview.glb
 assets/sculta-report.json
+
+.wrangler/
+.dev.vars*
+public-site/

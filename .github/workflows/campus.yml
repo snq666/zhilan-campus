@@ -1,0 +1,71 @@
+name: Campus
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --input-type=module --check < deploy/_worker.js
+      - run: npm run build && npm test
+      - name: Package only the page and Pages API
+        run: |
+          mkdir public-site
+          cp index.html deploy/_worker.js public-site/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-site
+          path: public-site/
+          retention-days: 5
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'snq666/zhilan-campus'
+    environment:
+      name: production
+    concurrency:
+      group: campus-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: campus-site
+          path: public-site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check publishing credentials
+        id: auth
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo '::warning::Missing production CLOUDFLARE_API_TOKEN. Site NOT deployed.'
+            echo '仅构建完成，尚未发布：请在 production 环境配置 CLOUDFLARE_API_TOKEN。' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.auth.outputs.ready == 'true'
+        run: npm install --no-save --ignore-scripts wrangler@4.177.0
+      - name: Publish current main to Cloudflare Pages
+        if: steps.auth.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          ./node_modules/.bin/wrangler pages deploy public-site --project-name zhilan --branch main --commit-hash "$GITHUB_SHA"
+          echo '已发布至 https://zhilan.bond/' >> "$GITHUB_STEP_SUMMARY"

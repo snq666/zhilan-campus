@@ -2,9 +2,24 @@
 
 常德芷兰实验学校教学楼的第一人称三维漫游，基于 Three.js r160。非官方学习项目，空间布置和尺寸为近似还原，不是测绘图。
 
+## 在线网站与协作
+
+[访问芷兰教学楼](https://zhilan.bond/) · [查看构建和发布结果](https://github.com/snq666/zhilan-campus/actions/workflows/campus.yml)
+
+1. 接受仓库邀请后，从最新的 `main` 新建分支。可在 GitHub 打开下方对应的源码文件，点击铅笔编辑并选择新分支。无需共享账号。
+2. 修改 `src/` 下的源码或 `assets/` 素材，不要直接改生成的 `index.html`。本机开发时执行 `npm run build` 和 `npm test`，将新生成的页面一起提交。网页编辑后如需本地预览，请先重新构建。
+3. 向 `main` 发起 Pull Request。查看 Campus 检查结果，可下载 `campus-site` 构建包打开其中的 `index.html` 预览场景。确认改动后合并。
+4. 合并后重新从源码构建。只有配置好下方令牌后才会自动发布。请在 Actions 运行摘要中确认“已发布”，不要只看绿色对勾。回退请对相应 PR 执行 Revert 后再合并。
+
+### 正式网站配置（仓库管理员）
+
+- 正式站为 Cloudflare Pages 项目 `zhilan`，生产分支 `main`。发布包只有生成的 `index.html` 和 `deploy/_worker.js`。后者处理访问统计、留言墙及照片接口，沿用 Pages 后台已有的 D1 绑定 `DB`。不要更改绑定、提交数据库或覆盖线上数据。本地 `server/` 不会上传。
+- 在 Settings → Environments → production 中限制部署分支为 `main`。环境变量 `CLOUDFLARE_ACCOUNT_ID` 指定目标账户；环境密钥 `CLOUDFLARE_API_TOKEN` 使用仅限目标账户的 Cloudflare Pages 编辑令牌。不要把令牌写进代码、日志或聊天。配置后在 Actions → Campus → Run workflow 选择 main 可手动发布。
+- 仅授予可信任的协作者写入权限。能合并到 main 的成员也能改变发布逻辑和线上接口，合并前应核对工作流、依赖和后端改动。
+
 ## 运行
 
-- 只看场景：直接用支持 WebGL 的浏览器打开根目录 `index.html`，无需联网或安装依赖。建议启用硬件加速。
+- 只看场景：先执行 node tools/build.cjs，再用支持 WebGL 的浏览器打开根目录 `index.html`，无需联网或安装依赖。建议启用硬件加速。
 - 开发、体验留言墙和「我的芷兰」：安装 Node.js 24 或更高版本，在仓库根目录执行：
 
 ```sh
