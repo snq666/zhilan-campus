@@ -148,16 +148,21 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(diagShow.hidden, true);
 
     const flight = await ev(`(() => {
+      yardView();
       switchFly97();
       if (!flyOrigin97) return { on: false };
       const a = { x, z, y };
       keys.add('KeyW'); stepBody(0.05); keys.delete('KeyW');
       keys.add('Space'); stepBody(0.05); keys.delete('Space');
-      const b = { x, z, y };
+      const b = { x, z, y, yaw, pitch };
       const flyingClass = document.body.classList.contains('flying97');
       const aria = document.getElementById('fly97').getAttribute('aria-pressed') === 'true';
       switchFly97();
-      return { on: true, moved: Math.hypot(b.x-a.x, b.z-a.z) > 0, rose: b.y > a.y + 0.01, flyingClass, aria, exited: flyOrigin97 === null && Math.hypot(x-a.x, z-a.z) < 1e-6 && Math.abs(y-a.y) < 1e-6 };
+      return { on: true, moved: Math.hypot(b.x-a.x, b.z-a.z) > 0, rose: b.y > a.y + 0.01, flyingClass, aria,
+        exited: flyOrigin97 === null && Math.hypot(x-b.x, z-b.z) < 0.05 && Math.hypot(x-a.x, z-a.z) > 0.001,
+        yawKept: Math.abs(yaw-b.yaw) < 1e-9, pitchKept: Math.abs(pitch-b.pitch) < 1e-9,
+        cleaned: dy === 0 && v === 0 && jumpsUsed === 0 && flight === null && !document.body.classList.contains('flying97') && Number.isFinite(y) && ground === true
+      };
     })()`);
     assert.equal(flight.on, true);
     assert.equal(flight.moved, true);
@@ -165,6 +170,84 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(flight.flyingClass, true);
     assert.equal(flight.aria, true);
     assert.equal(flight.exited, true);
+    assert.equal(flight.yawKept, true);
+    assert.equal(flight.pitchKept, true);
+    assert.equal(flight.cleaned, true);
+
+    const pointerCheck = await ev(`(() => {
+      const joy = document.getElementById('joystick'), knob = document.getElementById('knob');
+      document.documentElement.classList.add('phone98');
+      const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const pe = (type, id, x, y, extra = {}) => new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, buttons: 1, ...extra });
+      stop();
+      joy.dispatchEvent(pe('pointerdown', 41, cx, cy));
+      const active = stick98 && stick98.id === 41;
+      window.dispatchEvent(pe('pointermove', 41, r.left + r.width * 1.8, r.top + r.height * 1.8));
+      const moved = Math.hypot(ax, az) > 0.1;
+      joy.dispatchEvent(pe('lostpointercapture', 41, cx, cy, { buttons: 1 }));
+      window.dispatchEvent(pe('pointermove', 41, r.left + r.width * 0.1, r.top + r.height * 0.1));
+      const stillActive = stick98 && stick98.id === 41;
+      window.dispatchEvent(pe('pointerup', 41, cx, cy, { buttons: 0 }));
+      const clearedUp = !stick98 && ax === 0 && az === 0;
+      joy.dispatchEvent(pe('pointerdown', 42, cx, cy));
+      joy.dispatchEvent(pe('pointerdown', 43, cx, cy));
+      const oneStick = stick98 && stick98.id === 42;
+      window.dispatchEvent(pe('pointerup', 43, cx, cy, { buttons: 0 }));
+      const stillOne = stick98 && stick98.id === 42;
+      window.dispatchEvent(pe('pointercancel', 42, cx, cy, { buttons: 0 }));
+      const clearedCancel = !stick98 && ax === 0 && az === 0;
+      const rise = document.getElementById('rise97');
+      rise.dispatchEvent(pe('pointerdown', 51, cx, cy));
+      const holdOn = keys.has('rise97') && holding97.rise97 === 51;
+      rise.dispatchEvent(pe('lostpointercapture', 51, cx, cy, { buttons: 1 }));
+      const holdStill = keys.has('rise97');
+      window.dispatchEvent(pe('pointerup', 51, cx, cy, { buttons: 0 }));
+      const holdOff = !keys.has('rise97') && holding97.rise97 === null;
+      const cm = new Event('contextmenu', { bubbles: true, cancelable: true });
+      joy.dispatchEvent(cm);
+      const input = document.createElement('input'); document.body.append(input);
+      const icm = new Event('contextmenu', { bubbles: true, cancelable: true });
+      input.dispatchEvent(icm); input.remove();
+      const out = { active, moved, stillActive, clearedUp, oneStick, stillOne, clearedCancel, holdOn, holdStill, holdOff, joyMenuBlocked: cm.defaultPrevented, inputMenuAllowed: !icm.defaultPrevented, cssTouch: getComputedStyle(joy).touchAction, cssSelect: getComputedStyle(joy).userSelect };
+      document.documentElement.classList.remove('phone98');
+      return out;
+    })()`);
+    assert.equal(pointerCheck.active, true);
+    assert.equal(pointerCheck.moved, true);
+    assert.equal(pointerCheck.stillActive, true);
+    assert.equal(pointerCheck.clearedUp, true);
+    assert.equal(pointerCheck.oneStick, true);
+    assert.equal(pointerCheck.stillOne, true);
+    assert.equal(pointerCheck.clearedCancel, true);
+    assert.equal(pointerCheck.holdOn, true);
+    assert.equal(pointerCheck.holdStill, true);
+    assert.equal(pointerCheck.holdOff, true);
+    assert.equal(pointerCheck.joyMenuBlocked, true);
+    assert.equal(pointerCheck.inputMenuAllowed, true);
+    assert.equal(pointerCheck.cssTouch, 'none');
+    assert.equal(pointerCheck.cssSelect, 'none');
+
+    const landingCheck = await ev(`(() => {
+      const out=[];
+      for(const f of [1,3,5]){
+        spawn(f);
+        switchFly97();
+        const on=!!flyOrigin97;
+        keys.add('KeyW'); keys.add('Space');
+        for(let i=0;i<3;i++) stepBody(0.05);
+        keys.delete('KeyW'); keys.delete('Space');
+        const end={x,z,y};
+        switchFly97();
+        out.push({f,on,ok:flyOrigin97===null&&!flight&&dy===0&&v===0&&jumpsUsed===0&&Number.isFinite(y)&&Math.hypot(x-end.x,z-end.z)<20,ground});
+      }
+      yardView();
+      return out;
+    })()`);
+    assert.equal(landingCheck.length, 3);
+    for (const r of landingCheck) {
+      assert.equal(r.on, true, 'flight should start at floor ' + r.f);
+      assert.equal(r.ok, true, 'flight exit should land safely at floor ' + r.f + ': ' + JSON.stringify(r));
+    }
 
     const perfCheck = await ev(`(() => {
       const samples = Array.from({length: 100}, (_, i) => ({interval: 10 + (i % 10), renderInterval: 20, rendered: true, stepMs: 1, renderMs: 2, drawCalls: 5, triangles: 100, stepCalls: 2, renderCalls: 1}));

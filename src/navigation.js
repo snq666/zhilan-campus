@@ -64,9 +64,13 @@ function startBuildDetails(){
 // Continuous support surfaces. Ground height is tracked separately from the jump arc.
 let jumpsUsed=0;
 let x=0,z=0,y=0,dy=0,v=0,yaw=0,pitch=0,drag=null,ax=0,az=0,bob=0,gait=0,clock=0,keys=new Set(),lastText='',notif,mode='';
+let holding97={rise97:null,sink97:null};
 const RAD=.185,eye=1.63,level=()=>clamp(Math.round(y/H),0,5);
 function message(t){$('notice').textContent=t;$('notice').style.opacity='1';clearTimeout(notif);notif=setTimeout(()=>$('notice').style.opacity='0',1980)}
-function stop(){leanOut=false;keys.clear();ax=az=0;$('knob').style.transform='none';drag=null}
+function stop(){leanOut=false;keys.clear();ax=az=0;$('knob').style.transform='none';drag=null;
+ holding97.rise97=holding97.sink97=null;
+ if(typeof resetStick98==='function'){try{resetStick98()}catch{}}
+}
 function spawn(f=2){sitting=null;flight=null;ground=false;lowView=false;
  stop();if(f===5){x=-8;z=AE+U*.52;y=5*H;jumpsUsed=dy=v=bob=0;yaw=1.43;pitch=0;dirty=true;return}let pitchZ=(AZ-BS)/Math.round((AZ-BS)/3.8);
  x=-I-.45;z=BS+1.43*pitchZ;y=H*f;jumpsUsed=dy=v=bob=0;
@@ -204,35 +208,81 @@ function clear83(a,X,Z){
 }
 
 let flyOrigin97=null;
+// Find a nearby safe standing position after leaving flight. Prefer the same
+// floor near the end position, then lower floors, then nearby ground.
+function landing97(fx,fz,fy){
+ const start=clamp(Math.round(fy/H),0,5),off=[[0,0]];
+ const radii=[.35,.7,1.1,1.5,2,2.6,3.3,4.2,5.2,6.5,8,10,12.5,16];
+ for(const r of radii)for(let i=0;i<16;i++){const a=i*Math.PI/8;off.push([Math.cos(a)*r,Math.sin(a)*r])}
+ const order=[];
+ for(let f=start;f>=0;f--)order.push(f);
+ for(let f=start+1;f<=5;f++)order.push(f);
+ for(const fl of order){
+  if(fl===0){
+   for(const [dx,dz] of off){const q=yardSpot68(fx+dx,fz+dz);if(q)return {...q,fl}}
+  }else{
+   for(const [dx,dz] of off){const q=upperSpot68(fx+dx,fz+dz,fl*H);if(q)return {...q,fl}}
+  }
+ }
+ for(const r of [20,26,34,44,60,80])for(let i=0;i<24;i++){
+  const a=i*Math.PI/12,q=yardSpot68(fx+Math.cos(a)*r,fz+Math.sin(a)*r);
+  if(q)return {...q,fl:0}
+ }
+ return null;
+}
 function switchFly97(){
  if(sitting)toggleSeat();
  stop();
- if(flyOrigin97){
-  ({x,y,z,yaw,pitch,ground,dy,v,jumpsUsed,lowView,flight}=flyOrigin97);
-  flyOrigin97=null;
- }else{
-  flyOrigin97={x,y,z,yaw,pitch,ground,dy,v,jumpsUsed,lowView,flight};
-  y=camera.position.y-eye;ground=y<-H/2;flight=null;lowView=false;dy=v=jumpsUsed=0;
- }
- bob=0;dirty=true;
  const active=!!flyOrigin97;
- document.body.classList.toggle('flying97',active);
- $('fly97').setAttribute('aria-pressed',String(active));
- $('fly97').querySelector('span').textContent=active?'退出飞行':'飞行模式';
+ if(active){
+  const fx=x,fz=z,fy=y,fyaw=yaw,fpitch=pitch;
+  const q=landing97(fx,fz,fy);
+  if(q){x=q.X;z=q.Z;y=q.h;ground=!!q.low}
+  else{x=0;z=(BS+AS)/2+radius53+2.135;y=groundHeight(x,z);ground=true}
+  yaw=fyaw;pitch=clamp(fpitch,-1.47,1.47);
+  flyOrigin97=null;flight=null;lowView=false;leanOut=false;
+  dy=0;v=0;jumpsUsed=0;bob=0;dirty=true;
+ }else{
+  flyOrigin97={x,y,z};
+  y=camera.position.y-eye;ground=y<-H/2;flight=null;lowView=false;dy=v=jumpsUsed=0;bob=0;dirty=true;
+ }
+ const on=!!flyOrigin97;
+ document.body.classList.toggle('flying97',on);
+ $('fly97').setAttribute('aria-pressed',String(on));
+ $('fly97').querySelector('span').textContent=on?'退出飞行':'飞行模式';
  document.querySelectorAll('footer span').forEach((s,i)=>{
   if(i>2)return;
   if(!s.dataset.walk)s.dataset.walk=s.innerHTML;
-  s.innerHTML=active?['<kbd>WASD</kbd> 沿视角飞行','<kbd>空格</kbd> 上升 · <kbd>C</kbd> 下降','<kbd>Shift</kbd> 加速 · B 退出'][i]:s.dataset.walk
+  s.innerHTML=on?['<kbd>WASD</kbd> 沿视角飞行','<kbd>空格</kbd> 上升 · <kbd>C</kbd> 下降','<kbd>Shift</kbd> 加速 · B 退出'][i]:s.dataset.walk
  });
  canvas.focus({preventScroll:true});
- message(active?'飞行模式 · 退出时返回起飞点':'已返回起飞点')
+ message(on?'飞行模式 · 自由飞行':'已退出飞行 · 停在当前位置')
 }
 $('fly97').onclick=switchFly97;
+function releaseHold97(id,pid){if(pid!=null&&holding97[id]!==pid)return;holding97[id]=null;keys.delete(id)}
 for(const id of ['rise97','sink97']){
  const btn=$(id);
- btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);keys.add(id)};
- btn.onlostpointercapture=btn.onpointercancel=btn.onpointerup=()=>keys.delete(id)
+ if(!btn)continue;
+ btn.addEventListener('pointerdown',e=>{
+  if(holding97[id]!=null)return;
+  holding97[id]=e.pointerId;keys.add(id);
+  try{btn.setPointerCapture(e.pointerId)}catch{}
+  if(e.cancelable)e.preventDefault();
+ });
+ const end=e=>{if(holding97[id]===e.pointerId)releaseHold97(id,e.pointerId)};
+ btn.addEventListener('pointerup',end);
+ btn.addEventListener('pointercancel',end);
+ btn.addEventListener('lostpointercapture',e=>{
+  // Touch may lose capture while the finger is still down; window pointerup/cancel finishes it.
+  if(holding97[id]===e.pointerId&&e.pointerType==='mouse'&&e.buttons===0)releaseHold97(id,e.pointerId);
+ });
+ addEventListener('pointerup',end);
+ addEventListener('pointercancel',end);
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
+addEventListener('blur',()=>stop());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+
 function step(dt){
  const pf=perfMonitor;
  if(!pf||!pf.enabled)return stepBody(dt);

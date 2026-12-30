@@ -65,28 +65,47 @@ canvas.onpointerup=e=>{
 };
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.[2]===e.pointerId)drag=null};
 let joy=$('joystick');
-let stick98;
-joy.onpointerdown=e=>{
- if(stick98)return;
- const rect=joy.getBoundingClientRect();
- stick98={id:e.pointerId,x:rect.left+rect.width/2,y:rect.top+rect.height/2,r:rect.width*.29};
- joy.setPointerCapture(e.pointerId);joy.onpointermove(e)
-};
-joy.onpointermove=e=>{
+let stick98=null;
+function stickMove98(e){
  if(stick98?.id!==e.pointerId)return;
+ if(e.cancelable)e.preventDefault();
  const {x,y,r}=stick98,[dx,down]=viewDelta99(e.clientX-x,e.clientY-y),dz=-down,len=Math.hypot(dx,dz);
  const scale=clamp((len-4)/(r-4),0,1)/Math.max(1,len);
  ax=dx*scale;az=dz*scale;
  $('knob').style.transform='translate('+ax*r+'px,'+(-az*r)+'px)'
-};
-function resetStick98(){stick98=null;ax=az=0;$('knob').style.transform='none'}
-joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=e=>{if(stick98?.id===e.pointerId)resetStick98()};
+}
+function resetStick98(){stick98=null;ax=az=0;try{$('knob').style.transform='none'}catch{}}
+joy.addEventListener('pointerdown',e=>{
+ if(stick98)return;
+ if(e.cancelable)e.preventDefault();
+ const rect=joy.getBoundingClientRect();
+ stick98={id:e.pointerId,x:rect.left+rect.width/2,y:rect.top+rect.height/2,r:rect.width*.29};
+ try{joy.setPointerCapture(e.pointerId)}catch{}
+ stickMove98(e)
+});
+joy.addEventListener('pointermove',stickMove98);
+function endStick98(e){if(stick98?.id===e.pointerId)resetStick98()}
+window.addEventListener('pointermove',stickMove98,{passive:false});
+window.addEventListener('pointerup',endStick98);
+window.addEventListener('pointercancel',endStick98);
+joy.addEventListener('pointerup',endStick98);
+joy.addEventListener('pointercancel',endStick98);
+joy.addEventListener('lostpointercapture',e=>{
+ // Do not drop an active touch just because capture was released; window pointerup/cancel ends it.
+ if(stick98?.id===e.pointerId&&e.pointerType==='mouse'&&e.buttons===0)resetStick98()
+});
 if(phone98){
  const release98=()=>{resetStick98();stop()};
  addEventListener('blur',release98);addEventListener('orientationchange',release98);addEventListener('resize',release98);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release98()})
 }
-$('jump').onpointerdown=jump;
+$('jump').addEventListener('pointerdown',e=>{
+ if(e.cancelable)e.preventDefault();
+ jump()
+});
+for(const id of ['joystick','jump','fly97','rise97','sink97']){
+ const el=$(id);if(el)el.addEventListener('contextmenu',e=>e.preventDefault())
+}
 // Render the actual furniture with the ceiling and upper walls clipped away.
 const roster=$('roster');
 function seatOverview(){
