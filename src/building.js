@@ -232,7 +232,7 @@ function clearDrape59(p,X){
 function cloth(){
  if(drapes.length)return;
  for(let s of [1,-1]){
-  let g=new T.PlaneGeometry(1,1,148,16),p=g.attributes.position,colors=[];
+  let g=new T.PlaneGeometry(1,1,Q_LOW?48:Q_MED?96:148,Q_LOW?6:Q_MED?10:16),p=g.attributes.position,colors=[];
   for(let i=0;i<p.count;i++){
    let u=p.getX(i)+.5,v=p.getY(i)+.5,f=u*PI*19+.54*Math.sin(v*4+u*9)+.20*Math.sin(u*13-v*2),q=.67+.23*Math.sin(f)+.09*Math.sin(f*2+.3);
    p.setXYZ(i,s*u*(1+.035*(1-v)),v+.006*Math.sin(f),.048*Math.cos(f)+.014*Math.sin(f*.49+v));
@@ -294,7 +294,7 @@ function compileSet(){
   }
   let key=geo.id+'_'+mat.id;
   if(!batches.has(key))batches.set(key,{geo,mat,data:[]});
-  for(let p of list)batches.get(key).data.push([p,m.color]);
+  for(let p of list)batches.get(key).data.push([p,p.flatCol!=null?new T.Color(p.flatCol):m.color]);
  }
  for(let {geo,mat,data} of batches.values()){
   let mesh=new T.InstancedMesh(geo,mat,data.length);
@@ -372,11 +372,36 @@ function dust86(g,w,h,R){
 }
 function lesson68(r,rear=false){
  const n=r.serial68,ix=(n*7)%12,k=1+Math.floor(n/12),theme=(n*5+r.fl)%themes68.length;
+ // Mobile / compact tiers share a small bounded set of blackboard textures instead
+ // of creating and retaining one 1536x480 CanvasTexture per classroom/rear pair.
+ // This was the largest iOS memory spike when details were built or floors changed.
+ const compact=Q_LOW||phone98||Q_MED;
+ if(compact){
+  const slots=Q_LOW||phone98?4:8;
+  const slot=(Q_LOW||phone98?((n*5+r.fl)%slots):theme)%slots;
+  const key=(rear?'theme68:c'+slot:'chalk68:c'+slot);
+  if(cache.has(key))return cache.get(key);
+  const w=Q_LOW||phone98?768:1024,h=Q_LOW||phone98?240:320;
+  const keep=rng;rng=(rear?theme:n)*2531+77;
+  const m=material(key,w,h,(g,w,h)=>{
+   g.drawImage(chalk(rear?true:false,false).map.image,0,0,w,h);
+   g.scale(w/1536,h/480);const R=seed56(n*293+39);
+   if(rear){
+    const [head,sub]=themes68[theme].split('|');
+    g.strokeStyle=['#a1d6cf','#e0c588','#d1ada2'][theme%3];g.lineWidth=3;g.strokeRect(22,21,1492,438);
+    hand86(g,head,768,222,108,910,'#fff3c3',R,true);
+    hand86(g,sub,768,321,47,934,'#e4f9f6',R,true);
+   }else{
+    const notes=courses68[ix];
+    for(let i=0;i<3;i++)hand86(g,String(notes[i]).replace('@',k+''),28,88+i*80,40,700,i===0?'#ffdc96':'#eff4e7e8',R);
+   }
+  },false);
+  rng=keep;m.name=rear?'rear68':'front68';return m;
+ }
  const key=rear?'theme68:'+theme:'chalk68:'+r.id;
  if(cache.has(key))return cache.get(key);
  const keep=rng;rng=(rear?theme:n)*2531+77;
- const m=material(key,1536,480,(g,w,h)=>{
-  g.drawImage(chalk(true,false).map.image,0,0,w,h);if(!subjects79(r))return;
+ const m=material(key,1536,480,(g,w,h)=>{g.drawImage(chalk(true,false).map.image,0,0,w,h);if(!subjects79(r))return;
   g.scale(w/1536,h/480);const R=seed56(n*293+39);
   if(rear){
    const [head,sub]=themes68[theme].split('|');
@@ -474,35 +499,40 @@ function classroomLod59(r,z){
   pane(lesson68(r,true),0,cy+.146,z-.191,5.56,bh-.109,PI)
  }
 }
-function roomSets(){
- for(let style=0;style<4;style++){
-  const sample=classes.find(r=>r.style===style);
-  furnish(sample.isA||sample.alt,sample.winRight,sample.isA,sample);let group=compileSet();
-  for(const m of group.children){const i=slots79.indexOf(m.material);if(i>=0)m.userData.slot79=i}sets.push(group);world.add(group);
-  // Walkable rooms and exterior batches share lights, boards and display surfaces.
-  for(let r of classes)if(r.style===style){
-   let z=r.width/2,dim=r.isA?aDim():classDim(),BD=r.depth,count=r.isA?dim.rows:8;
-   classroomLod59(r,z);
-   if(!r.isA)box(0x5599c7,0,.598,z-.29,BD-.67,.19+1,.37);
-   box(0xc5c8bc,0,r.isA?.65:.49,-z+(r.isA?aFit.lectern:.72),1.43,.98,.53);
-   for(let g of dim.cols)for(let i=0;i<count;i++){
-    if(r.isA&&g===dim.cols.at(-1)&&i===count-1)continue;
-    let a=g,b=dim.first+(dim.last-dim.first)*i/(count-1);
-    box(0xe5ad70,a,.774,b,r.isA?aFit.desk:.597,.024,.418);
-    box(0xeee2c9,a,.663,b,r.isA?aFit.desk-.064:.53,.169,.336);
-    box(0x85898e,a,.438,b+.388,.39,.028,.36);
-    box(0x85898e,a,.568,b+.591,.404,.096,.028);
-    for(let rib=0;rib<3;rib++)box(0x85898e,a,.648+rib*.0643,b+.603+rib*.01,.404,.056,.028);
-    for(let s of [-1,1]){
-     box(0x85898e,a+s*.127,.853,b+.63,.144,.093,.027);
-     box(0x519da0,a+s*(r.isA?.247:.275),.24,b,.042,.42,.042);
-     box(0x519da0,a+s*.161,.176,b+.388,.039,.31,.039)
-    }
-    box(0x85898e,a,.889,b+.63,.17,.028,.028)
-   }
-   let proxy=compileSet();proxy.position.set(r.c,r.y,r.z);proxy.rotation.y=-r.k*PI/2;r.lod=proxy;world.add(proxy);
+function roomSetsStyleHead(style){
+ const sample=classes.find(r=>r.style===style);
+ furnish(sample.isA||sample.alt,sample.winRight,sample.isA,sample);let group=compileSet();
+ for(const m of group.children){const i=slots79.indexOf(m.material);if(i>=0)m.userData.slot79=i}sets.push(group);world.add(group);
+}
+function roomSetsRoom(r){
+ const style=r.style;
+ let z=r.width/2,dim=r.isA?aDim():classDim(),BD=r.depth,count=r.isA?dim.rows:8;
+ classroomLod59(r,z);
+ if(!r.isA)box(0x5599c7,0,.598,z-.29,BD-.67,.19+1,.37);
+ box(0xc5c8bc,0,r.isA?.65:.49,-z+(r.isA?aFit.lectern:.72),1.43,.98,.53);
+ for(let g of dim.cols)for(let i=0;i<count;i++){
+  if(r.isA&&g===dim.cols.at(-1)&&i===count-1)continue;
+  let a=g,b=dim.first+(dim.last-dim.first)*i/(count-1);
+  box(0xe5ad70,a,.774,b,r.isA?aFit.desk:.597,.024,.418);
+  box(0xeee2c9,a,.663,b,r.isA?aFit.desk-.064:.53,.169,.336);
+  box(0x85898e,a,.438,b+.388,.39,.028,.36);
+  box(0x85898e,a,.568,b+.591,.404,.096,.028);
+  for(let rib=0;rib<3;rib++)box(0x85898e,a,.648+rib*.0643,b+.603+rib*.01,.404,.056,.028);
+  for(let s of [-1,1]){
+   box(0x85898e,a+s*.127,.853,b+.63,.144,.093,.027);
+   box(0x519da0,a+s*(r.isA?.247:.275),.24,b,.042,.42,.042);
+   box(0x519da0,a+s*.161,.176,b+.388,.039,.31,.039)
   }
+  box(0x85898e,a,.889,b+.63,.17,.028,.028)
  }
+ let proxy=compileSet();proxy.position.set(r.c,r.y,r.z);proxy.rotation.y=-r.k*PI/2;r.lod=proxy;world.add(proxy);
+}
+function roomSetsStyle(style){
+ roomSetsStyleHead(style);
+ for(const r of classes)if(r.style===style)roomSetsRoom(r);
+}
+function roomSets(){
+ for(let style=0;style<4;style++)roomSetsStyle(style);
 }
 function focusRooms(){
  const here=inClass();
@@ -511,7 +541,7 @@ function focusRooms(){
   for(let r of classes)if(r.style===i&&r.fl===level()){
    let d=Math.hypot(x-r.c,z-r.z);if(d<dist){best=r;dist=d}
   }
-  let g=sets[i];g.visible=!flight&&!inOffice()&&!!best&&dist<13&&(!here||best===here);for(let r of classes)if(r.style===i)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
+  let g=sets[i];if(!g)continue;g.visible=Q_LOW?(!!here&&best===here&&!flyOrigin97):(!flight&&!flyOrigin97&&!inOffice()&&!!best&&dist<13&&(!here||best===here));for(let r of classes)if(r.style===i&&r.lod)r.lod.visible=!(g.visible&&r===best)&&Math.abs(y-r.y)<25&&Math.hypot(x-r.c,z-r.z)<87;
   g.userData.room=best;if(g.visible){bind68(g,best);g.position.set(best.c,best.y,best.z);g.rotation.y=-best.k*PI/2}
  }
  if($('classTools').hidden===!!here)$('classTools').hidden=!here;if($('seatsView').hidden===!!here?.isA)$('seatsView').hidden=!here?.isA;
@@ -804,7 +834,7 @@ function furnish(alt,winRight,isA=false,r){
   if(cache.has(key))return cache.get(key);
   let s=new T.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
   if(slot){let p=new T.Path();p.absellipse(0,.011,.066,.019,0,PI*2,true);s.holes.push(p)}
-  let g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:1,curveSegments:4});g.center();
+  let g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:1,curveSegments:Q_LOW?3:Q_MED?3:4});g.center();
   let uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/w+.5,uv.getY(i)/h+.5);
   cache.set(key,g);return g
  }
@@ -841,7 +871,7 @@ function furnish(alt,winRight,isA=false,r){
   p.lineTo(-x+r,y);p.quadraticCurveTo(-x,y,-x,y-r);p.lineTo(-x,-y+b);p.quadraticCurveTo(-x,-y,-x+b,-y);return p
  }
  function press(p,d,b){
-  const g=new T.ExtrudeGeometry(p,{depth:d,bevelSize:b,bevelThickness:b,bevelSegments:3,curveSegments:8});g.translate(0,0,-d/2);return g
+  const g=new T.ExtrudeGeometry(p,{depth:d,bevelSize:b,bevelThickness:b,bevelSegments:Q_LOW?1:Q_MED?2:3,curveSegments:Q_LOW?4:Q_MED?6:8});g.translate(0,0,-d/2);return g
  }
  const boardGeo=part('maple',()=>{
   const p=outline(.589,.41,.019),hole=new T.Path();
@@ -999,7 +1029,7 @@ function furnish(alt,winRight,isA=false,r){
    for(let j=0;j<4+seed%9;j++)g.fillText(['①  由题意可得，设时间为 t','讨论：当 x > 0 时','The more we learn, the more we see.','整理笔记    重点复习','结合上下文分析',' f(x) = ax² + bx + c','由上式代入可得'][j%7],65,86+j*25);
   },false);
   const sheet=part('leaf49'+seed%3,()=>{
-   const g=new T.PlaneGeometry(.151,.224,18,4),p=g.attributes.position;
+   const g=new T.PlaneGeometry(.151,.224,Q_LOW?6:18,Q_LOW?2:4),p=g.attributes.position;
    for(let i=0;i<p.count;i++){const d=p.getX(i)/.151+.5;p.setZ(i,(.005+.002*(seed%3))*Math.sin(d*PI))}
    g.computeVertexNormals();return g
   });
@@ -1319,7 +1349,8 @@ function office(a,b,front,dir,y,BD,building,fl=story){
 function easedBox(w,h,d,r){
  const key='ease:'+ [w,h,d,r].join(':');
  if(cache.has(key))return cache.get(key);
- let geom=new T.BoxGeometry(1,1,1,6,6,6),pos=geom.attributes.position,normal=geom.attributes.normal;
+ const sg=Q_LOW?3:Q_MED?4:6;
+ let geom=new T.BoxGeometry(1,1,1,sg,sg,sg),pos=geom.attributes.position,normal=geom.attributes.normal;
  const unit=(a,size)=>Math.abs(a)<.001?0:Math.sign(a)*((size/2-r)+r*(3*Math.abs(a)-.5));
  for(let i=0;i<pos.count;i++){
   let p=V(unit(pos.getX(i),w),unit(pos.getY(i),h),unit(pos.getZ(i),d));
@@ -1924,7 +1955,7 @@ function officeSet(r){
  let g=compileSet();for(let p of r.stations)g.add(p.seat);officeLight67(r,g);g.position.set(c,y,front);g.rotation.y=dir===1?0:PI;r.group=g;world.add(g)
 }
 function focusOffices(){
- const here=inOffice();if($('chairKey').hidden===!!here)$('chairKey').hidden=!here;if(here)hud96('chairLabel',here.tucked?'拉出椅子':'收起椅子');for(let r of offices)r.group.visible=(!here||here===r)&&!inClass()&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
+ const here=inOffice();if($('chairKey').hidden===!!here)$('chairKey').hidden=!here;if(here)hud96('chairLabel',here.tucked?'拉出椅子':'收起椅子');for(let r of offices)if(r.group)r.group.visible=(!here||here===r)&&!inClass()&&!flyOrigin97&&r.fl===(ground?-1:level())&&Math.abs(x-r.c)<11&&Math.abs(z-(r.front+r.back)/2)<15
 }
 
 

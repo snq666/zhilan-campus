@@ -1,4 +1,6 @@
 'use strict';
+try{window.__zlMark&&window.__zlMark('core');}catch(e){}
+if(window.__zlNoWebGL)throw new Error('WebGL unsupported');
 const T=THREE,$=i=>document.getElementById(i), PI=Math.PI,clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),V=(...a)=>new T.Vector3(...a);
 const schema={wcClear:['卫生间对门净距',6.10,1.80,6.60,.05],
  officeWidth:['B 栋办公室宽度',4.8,3.6,6,.1],hall:['教学楼走廊净宽',3.05,2.1,4.1,.05],bridge:['两侧连廊净宽',4.05,3.1,5,.05],A:['A 栋教室长度',9.4,8.8,10.2,.1],B:['B 栋教室长度',12.8,12.7,12.9,.05],classWidth:['B 栋教室宽度',10.5,10.3,11.5,.1],seats:['B 栋每排单座数',8,5,8,1],rear:['B 栋后排至柜门净距',3,2.4,3.1,.05],depth:['A 栋教室横宽',11.2,10.9,15.6,.1],aOffice:['A 栋办公室宽度',4.8,4.2,5.4,.1],height:['层高',3.8,3.4,4.3,.05],gap:['庭院纵深（调连廊长度）',38.7125,31,46,.0125],sill:['连廊窗台高',1.04,.9,1.25,.01],widen:['B 栋前厅加宽量',1.35,0,2.4,.05],lobby:['B 栋楼梯前厅加深',2.15,.5,2.6,.05],apron:['A 栋侧梯出口宽',2.35,1.85,2.85,.05],rise:['休息坪抬高（三阶总高）',.45,.36,.54,.03]
@@ -6,14 +8,49 @@ const schema={wcClear:['卫生间对门净距',6.10,1.80,6.60,.05],
 const defaults=Object.fromEntries(Object.entries(schema).map(([k,v])=>[k,v[1]]));
 let cfg={...defaults};const storeKey='ZL.standard.1-7.v66';
 try{let obj=JSON.parse(localStorage.getItem(storeKey));if(!obj){obj=JSON.parse(localStorage.getItem('ZL.standard.1-7.v65')||localStorage.getItem('ZL.standard.1-7.v32'));if(obj&&(obj.gap===32||obj.gap===33.5))obj.gap=defaults.gap}for(let k in cfg)if(Number.isFinite(obj?.[k]))cfg[k]=clamp(obj[k],schema[k][2],schema[k][3])}catch{}
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+const QUALITY=['auto','low','medium','high'],TIERS=['low','medium','high'];
+function pickQuality(){
+ const q=(new URLSearchParams(location.search).get('q')||'').toLowerCase();
+ if(QUALITY.includes(q))return q;
+ try{const s=localStorage.getItem('ZL.quality');if(QUALITY.includes(s))return s}catch{}
+ return 'auto';
+}
+function resolveQuality(pref){
+ if(pref!=='auto')return pref;
+ const coarse=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
+ if(!coarse)return 'high';
+ const mem=navigator.deviceMemory||0,cores=navigator.hardwareConcurrency||0;
+ return mem>=8&&cores>=8?'medium':'low';
+}
+const qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
+const QS=Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
+ :Q_MED?{px:1.5,maxW:1920,aa:false,shadow:2048,res:512,atlas:256,samples:0,ao:8,sky:8,room:10,bloom:10,warm:3,b204:true}
+ :{px:2,maxW:2880,aa:false,shadow:4096,res:2048,atlas:1024,samples:4,ao:16,sky:16,room:12,bloom:20,warm:5,b204:true};
+document.documentElement.setAttribute('data-quality',quality);
+document.documentElement.setAttribute('data-quality-pref',qualityPref);
+const MIN_RENDER_PX=.75;
+let dynPxScale=1;
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
+try{window.__zlDiag&&window.__zlDiag.bind(renderer)}catch(e){}
+const POST_OK=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&renderer.getContext().getParameter(renderer.getContext().MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
+try{window.__zlMark&&window.__zlMark('renderer');}catch(e){}
 // Keep the control scheme stable across rotation and window resizing.
 const phone98=!!navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
  || (navigator.maxTouchPoints>0 && matchMedia('(pointer:coarse) and (hover:none)').matches
      && !/Windows NT|CrOS/i.test(navigator.userAgent));
 document.documentElement.classList.toggle('phone98',phone98);
 let rotated99=false;
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{window.__zlMark&&window.__zlMark('context-lost');}catch(x){}try{
+ const b=window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.ready;
+ if(b){
+  try{clearTimeout(window.__zlContextTimer);window.__zlContextTimer=setTimeout(()=>{try{if(renderer.getContext().isContextLost()){window.__zlBoot.fail('context','WebGL 上下文丢失且未能自动恢复，请重试或使用基础兼容模式。',{recoverable:true,showCompat:true});}}catch(y){}},6000);}catch(y){}
+  try{const badge=document.getElementById('enhanceBadge');if(badge){badge.hidden=false;badge.textContent='图形上下文丢失，正在恢复画面…';badge.dataset.contextLost='1';}}catch(y){}
+ }else{
+  window.__zlBoot&&window.__zlBoot.fail('context','WebGL 上下文丢失（设备显存或驱动异常），正在等待恢复…',{recoverable:true,showCompat:false});
+ }
+}catch(x){}});
+canvas.addEventListener('webglcontextrestored',()=>{try{window.__zlMark&&window.__zlMark('context-restored');}catch(x){}try{clearTimeout(window.__zlContextTimer);const badge=document.getElementById('enhanceBadge');if(badge&&badge.dataset.contextLost){badge.hidden=true;delete badge.dataset.contextLost;}}catch(y){}dirty=true;try{renderer.shadowMap.needsUpdate=true;}catch(x){}try{if(typeof photo48!=='undefined'&&photo48&&photo48.usePost&&photo48.usePost()){photo48.start();}}catch(x){}try{window.__zlBoot&&window.__zlBoot.recover();}catch(x){}});
 function resize(){
  rotated99=phone98&&innerWidth<innerHeight;
  const w=rotated99?innerHeight:innerWidth,h=rotated99?innerWidth:innerHeight;
@@ -24,22 +61,56 @@ function resize(){
   root.style.setProperty('--land-h',h+'px');
  }
  camera.aspect=w/h;camera.fov=w>=h?73:86;camera.updateProjectionMatrix();
- renderer.setPixelRatio(Math.min(2,devicePixelRatio,2880/w));
+ renderer.setPixelRatio(Math.max(MIN_RENDER_PX,Math.min(QS.px*dynPxScale,devicePixelRatio||1,QS.maxW/w)));
  renderer.setSize(w,h,false);dirty=true
 }
 // Inverse of the clockwise rotation, for both look and movement.
 function viewDelta99(dx,dy){return rotated99?[dy,-dx]:[dx,dy]}
-let dirty=true;resize();addEventListener('resize',resize);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
+let dirty=true;let perfMonitor=null;resize();addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){dirty=true;try{renderer.shadowMap.needsUpdate=true}catch(e){}}try{window.__zlDiag&&window.__zlDiag.mark('visibility',document.hidden?'hidden':'visible')}catch(e){}});try{addEventListener('pageshow',()=>{dirty=true})}catch(e){}
+renderer.shadowMap.enabled=!Q_LOW;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
 scene.matrixAutoUpdate=false;scene.background=new T.Color(0xbcdff6);scene.fog=new T.FogExp2(0xd9e7ef,.00385);
 scene.add(new T.HemisphereLight(0xdeedff,0xffefd8,1.69));
 const sun=new T.DirectionalLight(0xffefd5,2.39);sun.position.set(-60,102,28);sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096);sun.shadow.radius=1.65;sun.shadow.bias=-.000075;sun.shadow.normalBias=.023;Object.assign(sun.shadow.camera,{left:-80,right:80,top:79,bottom:-79,near:1,far:194});sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
+sun.shadow.mapSize.set(QS.shadow,QS.shadow);sun.shadow.radius=1.65;sun.shadow.bias=-.000075;sun.shadow.normalBias=.023;Object.assign(sun.shadow.camera,{left:-80,right:80,top:79,bottom:-79,near:1,far:194});sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
 const fill=new T.DirectionalLight(0xfff7ee,.21);fill.position.set(3,6,-4);scene.add(fill);
+// Conservative dynamic quality: only in auto mode, adjusts render pixel ratio
+// (never geometry/scene layout) with 2.5s windows, cooldown, and hysteresis.
+const dynQ=(()=>{
+ const active=qualityPref==='auto';
+ let scale=1,lastChange=0,windowStart=0,lastT=0,intervals=[];
+ function setScale(v){v=clamp(Math.round(v*100)/100,MIN_RENDER_PX,1);if(v===scale)return;scale=v;dynPxScale=scale;resize();lastChange=performance.now();try{window.__zlMark&&window.__zlMark('dyn-quality');}catch(e){}}
+ function reset(){intervals=[];windowStart=0;lastT=0}
+ function tick(now,rendered){
+  if(!active||document.hidden){reset();return;}
+  // Only count consecutive frames that actually rendered; an idle RAF or a
+  // pause (blur/background) resets the baseline and requires re-warm-up.
+  if(!rendered){reset();return;}
+  if(!lastT){lastT=now;windowStart=now;return;}
+  const dt=now-lastT;
+  if(!(dt>0)||dt>=500){reset();lastT=now;windowStart=now;return;}
+  lastT=now;
+  if(dt>4)intervals.push(dt);
+  if(now-windowStart>=2500&&intervals.length>=30){
+   const avg=intervals.reduce((a,b)=>a+b,0)/intervals.length;
+   if(now-lastChange>=7000){
+    if(avg>23&&scale>MIN_RENDER_PX)setScale(scale-.1);
+    else if(avg<17.5&&scale<1&&now-lastChange>=10000)setScale(scale+.05);
+   }
+   intervals=[];windowStart=now;
+  }
+ }
+ addEventListener('blur',reset);addEventListener('pageshow',reset);document.addEventListener('visibilitychange',reset);
+ return {get active(){return active},get scale(){return scale},get minScale(){return MIN_RENDER_PX},get dpr(){return renderer.getPixelRatio()},get sampleCount(){return intervals.length},tick,reset,setScale};
+})();
+window.__zlDynQ=dynQ;
+{const qb=$('qualityBtn'),qn={auto:'自动',low:'省电',medium:'均衡',high:'高清'},nx={auto:'low',low:'medium',medium:'high',high:'auto'};
+ if(qb){qb.textContent='画质：'+qn[qualityPref];qb.title='当前画质：'+qn[qualityPref]+'（'+qn[quality]+'；点击切换，刷新后生效）';
+  qb.onclick=()=>{try{localStorage.setItem('ZL.quality',nx[qualityPref])}catch{}const u=new URL(location.href);u.searchParams.delete('q');location.href=u.pathname+u.search+u.hash};}}
 let rng=3412;function rand(){return (rng=Math.imul(1664525,rng)+1013904223>>>0)/4294967296}
 const boxGeo=new T.BoxGeometry(),planeGeo=new T.PlaneGeometry(),cylGeo=new T.CylinderGeometry(.5,.5,1,12),ballGeo=new T.SphereGeometry(.5,10,7),rockGeo=new T.DodecahedronGeometry(.5),treeGeo=new T.IcosahedronGeometry(.5,1);
 let world,groups,cache=new Map(),corners;
-function tex(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;let g=c.getContext('2d');draw(g,w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(6,renderer.capabilities.getMaxAnisotropy());return t}
+function tex(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;let g=c.getContext('2d');draw(g,w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(Q_LOW?2:Q_MED?4:6,renderer.capabilities.getMaxAnisotropy());return t}
 function noise(g,w,h,s){let a=g.getImageData(0,0,w,h),p=a.data;for(let i=0;i<p.length;i+=4){let r=(rand()-.5)*s;for(let j=0;j<3;j++)p[i+j]+=r}g.putImageData(a,0,0)}
 function rep(type,size,col,rows,cols){
  let map=tex(512,512,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
@@ -186,6 +257,7 @@ function glaze75(m,sash=false){
 // World-space, baked once on build. Use real crown centres and the scene's sun vector.
 // Store the transmittance mask in one channel on WebGL 2, not in the static colour maps.
 const dapple75=(()=>{
+ if(!POST_OK){const t=new T.DataTexture(new Uint8Array(4),1,1,T.RedFormat);t.needsUpdate=true;return {start(){},stem(){},crown(){},finish(){},out:t}}
  const N=2048,span=180,S=N/span,gl2=renderer.capabilities.isWebGL2;
  const make=(n,read=false)=>{const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d',{willReadFrequently:read})};
  const ink=make(N,gl2),out=gl2?new T.DataTexture(new Uint8Array(N*N),N,N,T.RedFormat):new T.CanvasTexture(ink.canvas);
@@ -243,19 +315,20 @@ function flare75(x,y,z){
 }
 
 let tile=mosaic(0xf1f0e9),blue=mosaic(0x87a6d2),porch58=mosaic(0x749bbc),floorMat=rep('floor',3.2,0xe1e0d6,4,4),yardMat=rep('brick',2,0xac786b,14,8);
-function flat(col){if(typeof col==='object')return col;if(!cache.has(col))cache.set(col,new T.MeshLambertMaterial({color:col}));return cache.get(col)}
+function flat(col){if(typeof col==='object')return col;if(!cache.has(col)){const mm=new T.MeshLambertMaterial({color:col});mm.userData.flatCol=col;cache.set(col,mm)}return cache.get(col)}
 const glass=glaze75(new T.MeshBasicMaterial({color:0xa6dbf7,transparent:true,opacity:.048,depthWrite:false,side:T.DoubleSide}));
 const lamp=new T.MeshBasicMaterial({color:0xfffef4}),white=0xf5f7f6,dark=0x405566,light=0xaebfca,teal=0x205b79,trim=0x496f98;
 const tmp=new T.Object3D();
 let deskProps68=null;
+const flatMat=new T.MeshLambertMaterial({color:0xffffff});
 function put(geo,m,x,y,z,w,h,d,ry=0,rx=0,rz=0){
  if((geo===ballGeo||geo===treeGeo||geo===rockGeo)&&hues.includes(m)){
   if(Math.abs(x)<107&&Math.abs(z)<111)put(h>1.7?tall77:sprig50,foliage50,x,y,z,w,h,d,ry,rx,rz);
   geo=crownCore75;m=inner75;
  }
- m=flat(m);let key=geo.id+':'+m.id;
+ m=flat(m);const isFlat=m.userData&&m.userData.flatCol!=null;let key=geo.id+':'+(isFlat?'flat':m.id);
  if(!groups.has(key))groups.set(key,{geo,m,list:[]});
- tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(rx,ry,rz,'YXZ');tmp.updateMatrix();const tr=tmp.matrix.clone();if(deskProps68)tr.desk68=deskProps68;groups.get(key).list.push(tr)
+ tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(rx,ry,rz,'YXZ');tmp.updateMatrix();const tr=tmp.matrix.clone();if(isFlat)tr.flatCol=m.userData.flatCol;if(deskProps68)tr.desk68=deskProps68;groups.get(key).list.push(tr)
 }
 function box(m,x,y,z,w,h,d){if(typeof m==="number"&&h>1.34&&Math.max(w,d)>1.09&&Math.min(w,d)<.38&&m>=0xd0d0d0&&((m>>8)&255)>190&&(m&255)>178)m=tile;put(boxGeo,m,x,y,z,w,h,d)}
 function rect(m,x0,x1,z0,z1,y,h){box(m,(x0+x1)/2,y+h/2,(z0+z1)/2,Math.abs(x1-x0),h,Math.abs(z1-z0))}
@@ -482,14 +555,14 @@ function flush(){
    }
   }
   const mesh=new T.InstancedMesh(geo,m,list.length);
-  list.forEach((v,i)=>mesh.setMatrixAt(i,v));
-  mesh.castShadow=!m.transparent&&!m.isMeshBasicMaterial&&geo!==planeGeo&&geo!==sprig50&&geo!==tall77;
-  mesh.receiveShadow=!m.isMeshBasicMaterial;
+  list.forEach((v,i)=>{mesh.setMatrixAt(i,v);if(v.flatCol!=null&&mesh.setColorAt)mesh.setColorAt(i,new T.Color(v.flatCol))});
+  mesh.castShadow=!Q_LOW&&!m.transparent&&!m.isMeshBasicMaterial&&geo!==planeGeo&&geo!==sprig50&&geo!==tall77;
+  mesh.receiveShadow=!Q_LOW&&!m.isMeshBasicMaterial;
   mesh.matrixAutoUpdate=false;
-
+  mesh.computeBoundingSphere();
   world.add(mesh)
  }
- for(const {geo,m,list} of groups.values())emit(geo,m,list,(geo.index||geo.attributes.position).count/3);
+ for(const {geo,m,list} of groups.values())emit(geo,m.userData&&m.userData.flatCol!=null?flatMat:m,list,(geo.index||geo.attributes.position).count/3);
  groups.clear()
 }
 const ao=new T.MeshBasicMaterial({map:tex(16,128,(g,w,h)=>{let q=g.createLinearGradient(0,h,0,0);q.addColorStop(0,'#07142200');q.addColorStop(.8,'#0714221f');q.addColorStop(1,'#07142268');g.fillStyle=q;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false});
@@ -716,7 +789,8 @@ function canopy50(tall=false){
   const a=i*2.39996,h=.94-i*(tall?.085:.125),w=Math.sqrt(1-h*h);
   return V(w*Math.cos(a),h,w*Math.sin(a)).multiplyScalar(.325+R()*.097)
  });
- for(let j=0;j<(tall?384:224);j++){
+ const lobesN=tall?(Q_LOW?96:Q_MED?192:384):(Q_LOW?56:Q_MED?112:224);
+ for(let j=0;j<lobesN;j++){
   const q=lobes[j%lobes.length],tip=V(R()-.5,R()-.5,R()-.5).normalize().multiplyScalar(.06+.133*R()).add(q);
   const n=tip.clone().normalize(),k=V(R()-.5,R()-.5,R()-.5).normalize(),b=n.clone().lerp(k,.45).normalize();
   const tangent=k.clone().cross(b).normalize(),light=(.56+.72*R())*(1.01+.39*n.y);

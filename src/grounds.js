@@ -418,9 +418,10 @@ function gallery77(s,front){
 
 
 function firstFit(){
+ const _ft0=performance.now();
  const y=YG+.075,high=-y-.205,cz=(AS+BS)/2;
  first={moat:riverPlan65(),bins:[],rooms:[],barriers:[],pads:[],outside:layoutsOutside,benches:[],cores:steps.slice(),y,cz};
- const F=first;
+ const F=first; console.debug('[fit] river',Math.round(performance.now()-_ft0));
  const hit=(a,b,c,d)=>F.barriers.push([Math.min(a,b),Math.max(a,b),Math.min(c,d),Math.max(c,d)]);
  const pad=(a,b,c,d,m=dayTile)=>{
   F.pads.push([Math.min(a,b),Math.max(a,b),Math.min(c,d),Math.max(c,d)]);
@@ -464,6 +465,7 @@ function firstFit(){
   // No freestanding posts or collision boxes along the B wing frontage.
   rect(0xe5e8e4,s*AB,s*(AB+storeDepth),AF-9.75,AF,-.26,.05)
  }
+ console.debug('[fit] yardpads',Math.round(performance.now()-_ft0));
  // Northern teaching row shares both end walls with the connector grid.
  function hallRoom(a,b,front,dir,depth,name='',kind='blank'){
   if(a>b)[a,b]=[b,a];
@@ -570,6 +572,7 @@ function firstFit(){
   }
  }
  const cutA=-I+I*.55,cutB=-I+I*1.10;
+ console.debug('[fit] hallrooms',Math.round(performance.now()-_ft0));
  hallRoom(-I,cutA,BN,-1,BD,'生物实验器材室 1','bio');
  hallRoom(cutA,cutB,BN,-1,BD,'生物实验器材室 2','bio');
  F.labDepth=BD*.91;
@@ -595,17 +598,37 @@ function firstFit(){
    for(let j=0;j<=4;j++)rect(tile,a,b,zRear-.018,zRear,j*H-.207,.142)
   }
  }else {rect(tile,-O-.085,-O+.085,BB-run,BB,YG,H);hit(-O-.085,-O+.085,BB-run,BB)}
- display56(F,hit);
- westOffice(-1,y);
- halls=[];const keepSeed=rng,finish=lectureFinish();
- lectureRoom(-1,finish);lectureRoom(0,finish);lectureAccess();activityTop(finish);rng=keepSeed;
- for(const s of [-1,1]){
-  let m=J+(cfg.B+cfg.officeWidth)/2;
-  hallRoom(s*J,s*m,BN,1,BD);hallRoom(s*m,s*(J+cfg.B+cfg.officeWidth),BN,1,BD);
-  let far=O+2*cfg.A+(s<0?4.6:0);
-  hallRoom(s*O,s*((O+far)/2),AN,1,D);hallRoom(s*((O+far)/2),s*far,AN,1,D);
-  hallRoom(s*gapEdge,s*AL,AE-setback77,1,D-setback77,"","solidCourt86");pad(s*gapEdge,s*AL,AE-setback77,AE);gallery77(s,AE-setback77)
- }
+ console.debug('[fit] labsstairs',Math.round(performance.now()-_ft0));
+ display56(F,hit);console.debug('[fit] display',Math.round(performance.now()-_ft0));
+ westOffice(-1,y);console.debug('[fit] west',Math.round(performance.now()-_ft0));
+ console.debug('[fit] displaywest',Math.round(performance.now()-_ft0));
+ halls=[];
+ const _lecSeed=rng;
+ let _lecFinish=null,_lecSeed2=0,_lecSeed3=0;
+ pendingDetailTasks.push(()=>{
+  const keepSeed=rng;rng=_lecSeed;
+  _lecFinish=lectureFinish();lectureRoom(-1,_lecFinish);_lecSeed2=rng;rng=keepSeed;
+ });
+ pendingDetailTasks.push(()=>{
+  const keepSeed=rng;rng=_lecSeed2;
+  lectureRoom(0,_lecFinish);_lecSeed3=rng;rng=keepSeed;
+ });
+ pendingDetailTasks.push(()=>{
+  const keepSeed=rng;rng=_lecSeed3;
+  lectureAccess();activityTop(_lecFinish);rng=keepSeed;
+ });
+ pendingDetailTasks.push(()=>{
+  const keepSeed=rng;
+  for(const s of [-1,1]){
+   let m=J+(cfg.B+cfg.officeWidth)/2;
+   hallRoom(s*J,s*m,BN,1,BD);hallRoom(s*m,s*(J+cfg.B+cfg.officeWidth),BN,1,BD);
+   let far=O+2*cfg.A+(s<0?4.6:0);
+   hallRoom(s*O,s*((O+far)/2),AN,1,D);hallRoom(s*((O+far)/2),s*far,AN,1,D);
+   hallRoom(s*gapEdge,s*AL,AE-setback77,1,D-setback77,"","solidCourt86");pad(s*gapEdge,s*AL,AE-setback77,AE);gallery77(s,AE-setback77)
+  }
+  rng=keepSeed;
+ });
+ console.debug('[fit] roomsloop',Math.round(performance.now()-_ft0));
  // Ground staircases share the same turning landings, tracks and walls as the flights above.
  story=-1;
  for(let p of F.cores){
@@ -618,7 +641,7 @@ function firstFit(){
   pane(way89('楼梯   ↑ 2F'),(p.a+p.b)/2,y+2.81,p.z0+.07,1.37,.335)
  }
  for(let g of layoutsOutside)makeOutside(g);
- flagCourt();plaza();buildExit()
+ flagCourt();plaza();buildExit();console.debug('[fit] end',Math.round(performance.now()-_ft0))
 }
 
 function lowerMove(X,Z){

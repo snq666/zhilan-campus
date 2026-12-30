@@ -77,7 +77,7 @@ function storeBatch(draw){
   for(let {geo,m,list} of groups.values()){
     const tint=m.isMeshLambertMaterial&&!m.map, key=geo.id+':'+(tint?'solid':m.id);
     if(!bins.has(key))bins.set(key,{geo,mat:tint?flat(0xffffff):m,parts:[]});
-    const b=bins.get(key);for(let v of list)b.parts.push([v,tint?m.color:null]);
+    const b=bins.get(key);for(let v of list)b.parts.push([v,v.flatCol!=null?new T.Color(v.flatCol):(tint?m.color:null)]);
   }
   for(let {geo,mat,parts} of bins.values()){
    const obj=new T.InstancedMesh(geo,mat,parts.length);
@@ -301,7 +301,7 @@ function storeView(j,enter=false){
  return [r.s*(AB+(enter?.89:-1.63)),r.doorZ,r.y,r.s*PI/2,enter?-.386:-.219]
 }
 function focusStores(){
- const here=inStore();if(here&&!here.inside){here.inside=storeInterior(here);here.root.add(here.inside)}
+ const here=inStore();if(here&&!here.inside){try{window.__zlDiag&&window.__zlDiag.mark('store-interior-start','')}catch(e){};here.inside=storeInterior(here);here.root.add(here.inside);try{window.__zlDiag&&window.__zlDiag.mark('store-interior-done','')}catch(e){}}
  for(const r of stores){
   r.root.visible=!ground&&r.f===level()&&Math.abs(x-r.s*AB)<22&&Math.abs(z-r.z)<23;
   if(r.inside)r.inside.visible=r.open>0||here===r
@@ -642,9 +642,15 @@ function stuckWC(){
  if(hy>r.y+.01&&hy<r.y+2.34)return r
 }
 function focusWC(){
+ const here=inWC();
  for(let r of toilets){
   r.root.visible=r.f===(ground?-1:level())&&Math.abs(x-r.x)<11&&Math.abs(z-r.z)<r.d+6;
-  if(r.root.visible&&!r.loaded)wcInterior(r)
+  if(r.root.visible&&!r.loaded){
+   if(phone98&&here!==r)continue;
+   try{window.__zlDiag&&window.__zlDiag.mark('wc-interior-start',r.name)}catch(e){}
+   wcInterior(r);
+   try{window.__zlDiag&&window.__zlDiag.mark('wc-interior-done',r.name)}catch(e){}
+  }
  }
 }
 function wcDoor(){
@@ -820,7 +826,7 @@ function hallBlocked(X,Z,f){
  const q=fromScreen(f,t);
  if(q>d-.49||f===0&&q>d-.83&&Math.abs(u-5.05)<.52)return true;
  if(q<.48||q<.76&&u<4.97||f===0&&q<.88&&u<4.69)return true;
- const hall=halls[f+1];
+ const hall=halls[f+1];if(!hall)return false;
  return hall.hits.some(([a,b,c,d])=>X>a&&X<b&&t>c&&t<d)||hall.platforms83.some(a=>rect68(X,Z,a)<.0225&&!clear83(a,X,Z))
 }
 function hallSeat(){
@@ -931,7 +937,7 @@ function media55({w,d,high,tier,B,pic,mat,r,shadow,hit}){
  const mesh=(geo,m,u,h,t,W,H,D,ry=0,rx=0,rz=0)=>put(geo,m,u,h,BT-t,W,H,D,ry,rx,rz);
  function rounded(key,radius,curve=false){
   return resource55(key,()=>{
-   const g=new T.BoxGeometry(1,1,1,14,10,6),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
+   const g=new T.BoxGeometry(1,1,1,Q_LOW?4:14,Q_LOW?3:10,Q_LOW?2:6),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
    for(let i=0;i<p.count;i++){
     let a=V(p.getX(i),p.getY(i),p.getZ(i)),b=a.clone().clampScalar(-.5+radius,.5-radius),normal=a.sub(b).normalize();
     b.addScaledVector(normal,radius);const X=b.x,Y=b.y,Z=b.z;
@@ -1006,7 +1012,7 @@ function media55({w,d,high,tier,B,pic,mat,r,shadow,hit}){
 
  // Two side door surrounds and fluted pale-blue curtains. The openings stay transparent to the campus.
  const fold=resource55('pleats',()=>{
-  const g=new T.PlaneGeometry(1,1,108,16),p=g.attributes.position;
+  const g=new T.PlaneGeometry(1,1,Q_LOW?36:Q_MED?72:108,Q_LOW?6:Q_MED?10:16),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),a=x*12*PI+.28*Math.sin(8*x+4*y);
    p.setXYZ(i,x*(1-y*.115)+.009*Math.cos(3*y),y+.006*Math.sin(a),(.77*Math.sin(a)+.16*Math.sin(2*a))*(1-.16*y))
