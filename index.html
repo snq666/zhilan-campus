@@ -1,9 +1,12 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>芷兰教学楼</title>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>芷兰教学楼</title>
 <style>
 :root{--ink:#123448;--tint:#9be2f3;--panel:rgba(9,34,51,.85)}
-*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;color:white;overflow:hidden;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;touch-action:none;background:#c2dded}
-#view{display:block;width:100vw;height:100dvh;outline:0;cursor:grab}#view:active{cursor:grabbing}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html{width:100%;height:100%;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:white;overflow:hidden;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;touch-action:none;overscroll-behavior:none;background:#c2dded}
+body,button,.panel,#joystick,#knob,#jump,#fly97,#rise97,#sink97{-webkit-touch-callout:none}
+input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}
+#view{display:block;width:100vw;height:100dvh;outline:0;cursor:grab;touch-action:none}#view:active{cursor:grabbing}
 #hud{position:fixed;inset:0;pointer-events:none}header,aside,footer,#buttons,#editor,#joystick,#jump,#notice{position:absolute}
 .panel,footer,#buttons,#notice{background:var(--panel);backdrop-filter:blur(12px);border:1px solid #ffffff40;border-radius:14px;box-shadow:0 4px 20px #0927391c}
 header{left:24px;top:23px;display:flex;align-items:center;padding:12px 18px 12px 14px;gap:14px}
@@ -324,6 +327,21 @@ body.flying #flightToggle{background:#2b6b7a;border-color:#ffffff70}
     var msg=(ev&&ev.reason&&(ev.reason.message||String(ev.reason)))||'异步错误';
     if(!state.ready) fail('error',msg);
   });
+  // iOS Safari/WebKit: prevent page pinch zoom (gesture* events) and double-tap
+  // zoom on the 3D/UI surface without touching form-field editing semantics.
+  function zoomEditable(ev){
+    var t=ev&&ev.target;
+    if(!t||typeof t.closest!=='function')return false;
+    return !!t.closest('input,textarea,select,[contenteditable="true"]');
+  }
+  function blockPageZoom(ev){
+    if(zoomEditable(ev))return;
+    if(ev.cancelable)ev.preventDefault();
+  }
+  ['gesturestart','gesturechange','gestureend'].forEach(function(type){
+    document.addEventListener(type,blockPageZoom,{passive:false});
+  });
+  document.addEventListener('dblclick',blockPageZoom,{passive:false});
   mark('boot','HTML 已解析');
 })();
 </script>
@@ -458,10 +476,13 @@ THE SOFTWARE.
  function show(){
   if(state.panel){state.panel.hidden=false;renderPanel();return}
   const p=document.createElement('div');p.id='zlDiagPanel';
-  p.style.cssText='position:fixed;right:8px;top:48px;z-index:2147483000;max-width:92vw;max-height:52vh;overflow:auto;background:rgba(13,17,23,.93);color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 6px 24px rgba(0,0,0,.35)';
-  const pre=document.createElement('pre');pre.style.cssText='margin:0 0 6px;white-space:pre-wrap';
+  const noSelect='-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
+  p.style.cssText='position:fixed;right:8px;top:48px;z-index:2147483000;max-width:92vw;max-height:52vh;overflow:auto;background:rgba(13,17,23,.93);color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 6px 24px rgba(0,0,0,.35);'+noSelect;
+  p.addEventListener('contextmenu',function(ev){if(ev.cancelable)ev.preventDefault()},{passive:false});
+  p.addEventListener('selectstart',function(ev){if(ev.cancelable)ev.preventDefault()},{passive:false});
+  const pre=document.createElement('pre');pre.style.cssText='margin:0 0 6px;white-space:pre-wrap;'+noSelect;
   const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
-  const mk=function(text,fn){const x=document.createElement('button');x.textContent=text;x.style.cssText='padding:4px 8px;border-radius:6px;border:1px solid #444c56;background:#22272e;color:#c9d1d9';x.onclick=fn;row.append(x)};
+  const mk=function(text,fn){const x=document.createElement('button');x.textContent=text;x.style.cssText='padding:4px 8px;border-radius:6px;border:1px solid #444c56;background:#22272e;color:#c9d1d9;'+noSelect;x.onclick=fn;row.append(x)};
   mk('导出 JSON',download);mk('复制',copy);mk('刷新',renderPanel);mk('关闭',function(){p.hidden=true});
   p.append(pre,row);document.body.append(p);
   state.panel=p;renderPanel();
@@ -8550,6 +8571,10 @@ function clear83(a,X,Z){
 }
 
 let flyOrigin97=null;
+// Maximum horizontal distance we may snap to a nearby legal standing surface.
+// Do not search farther (and never fall back to a known/takeoff coordinate):
+// a distant candidate would look like teleporting back to where the player started.
+const LANDING_MAX_DIST=6.5;
 // Re-validate a candidate with the same collision/support checks used on foot.
 function landingSafe97(q){
  if(!q||!Number.isFinite(q.X)||!Number.isFinite(q.Z)||!Number.isFinite(q.h))return false;
@@ -8564,21 +8589,19 @@ function landingSafe97(q){
 // floor near the end position, then lower floors, then nearby ground.
 function landing97(fx,fz,fy){
  const start=clamp(Math.round(fy/H),0,5),off=[[0,0]];
- const radii=[.35,.7,1.1,1.5,2,2.6,3.3,4.2,5.2,6.5,8,10,12.5,16];
+ const radii=[.35,.7,1.1,1.5,2,2.6,3.3,4.2,5.2,6.5].filter(r=>r<=LANDING_MAX_DIST);
  for(const r of radii)for(let i=0;i<16;i++){const a=i*Math.PI/8;off.push([Math.cos(a)*r,Math.sin(a)*r])}
+ const inRange=(X,Z)=>Math.hypot(X-fx,Z-fz)<=LANDING_MAX_DIST+1e-6;
  const order=[];
  for(let f=start;f>=0;f--)order.push(f);
  for(let f=start+1;f<=5;f++)order.push(f);
  for(const fl of order){
-  if(fl===0){
-   for(const [dx,dz] of off){const q=yardSpot68(fx+dx,fz+dz);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
-  }else{
-   for(const [dx,dz] of off){const q=upperSpot68(fx+dx,fz+dz,fl*H);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
+  for(const [dx,dz] of off){
+   if(!inRange(fx+dx,fz+dz))continue;
+   const q=fl===0?yardSpot68(fx+dx,fz+dz):upperSpot68(fx+dx,fz+dz,fl*H);
+   const cand=q&&{...q,fl};
+   if(cand&&inRange(cand.X,cand.Z)&&landingSafe97(cand))return cand;
   }
- }
- for(const r of [20,26,34,44,60,80])for(let i=0;i<24;i++){
-  const a=i*Math.PI/12,q=yardSpot68(fx+Math.cos(a)*r,fz+Math.sin(a)*r);
-  const cand=q&&{...q,fl:0};if(cand&&landingSafe97(cand))return cand;
  }
  return null;
 }

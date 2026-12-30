@@ -208,6 +208,10 @@ function clear83(a,X,Z){
 }
 
 let flyOrigin97=null;
+// Maximum horizontal distance we may snap to a nearby legal standing surface.
+// Do not search farther (and never fall back to a known/takeoff coordinate):
+// a distant candidate would look like teleporting back to where the player started.
+const LANDING_MAX_DIST=6.5;
 // Re-validate a candidate with the same collision/support checks used on foot.
 function landingSafe97(q){
  if(!q||!Number.isFinite(q.X)||!Number.isFinite(q.Z)||!Number.isFinite(q.h))return false;
@@ -222,21 +226,19 @@ function landingSafe97(q){
 // floor near the end position, then lower floors, then nearby ground.
 function landing97(fx,fz,fy){
  const start=clamp(Math.round(fy/H),0,5),off=[[0,0]];
- const radii=[.35,.7,1.1,1.5,2,2.6,3.3,4.2,5.2,6.5,8,10,12.5,16];
+ const radii=[.35,.7,1.1,1.5,2,2.6,3.3,4.2,5.2,6.5].filter(r=>r<=LANDING_MAX_DIST);
  for(const r of radii)for(let i=0;i<16;i++){const a=i*Math.PI/8;off.push([Math.cos(a)*r,Math.sin(a)*r])}
+ const inRange=(X,Z)=>Math.hypot(X-fx,Z-fz)<=LANDING_MAX_DIST+1e-6;
  const order=[];
  for(let f=start;f>=0;f--)order.push(f);
  for(let f=start+1;f<=5;f++)order.push(f);
  for(const fl of order){
-  if(fl===0){
-   for(const [dx,dz] of off){const q=yardSpot68(fx+dx,fz+dz);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
-  }else{
-   for(const [dx,dz] of off){const q=upperSpot68(fx+dx,fz+dz,fl*H);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
+  for(const [dx,dz] of off){
+   if(!inRange(fx+dx,fz+dz))continue;
+   const q=fl===0?yardSpot68(fx+dx,fz+dz):upperSpot68(fx+dx,fz+dz,fl*H);
+   const cand=q&&{...q,fl};
+   if(cand&&inRange(cand.X,cand.Z)&&landingSafe97(cand))return cand;
   }
- }
- for(const r of [20,26,34,44,60,80])for(let i=0;i<24;i++){
-  const a=i*Math.PI/12,q=yardSpot68(fx+Math.cos(a)*r,fz+Math.sin(a)*r);
-  const cand=q&&{...q,fl:0};if(cand&&landingSafe97(cand))return cand;
  }
  return null;
 }

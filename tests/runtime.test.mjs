@@ -147,6 +147,65 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(diagShow.shown, true);
     assert.equal(diagShow.hidden, true);
 
+    const iosZoomCheck = await ev(`(() => {
+      const view = document.getElementById('view');
+      const meta = document.querySelector('meta[name="viewport"]').content;
+      const fire = (type) => { const e = new Event(type, {bubbles: true, cancelable: true}); view.dispatchEvent(e); return e.defaultPrevented; };
+      const gestureBlocked = fire('gesturestart') && fire('gesturechange') && fire('gestureend');
+      const dbl = new MouseEvent('dblclick', {bubbles: true, cancelable: true});
+      view.dispatchEvent(dbl);
+      const input = document.createElement('input'); input.style.position = 'fixed'; input.style.left = '-1000px'; document.body.append(input);
+      const gestureIn = new Event('gesturestart', {bubbles: true, cancelable: true}); input.dispatchEvent(gestureIn);
+      const inputGestureAllowed = !gestureIn.defaultPrevented;
+      input.remove();
+      return {
+        meta, gestureBlocked, dblclickBlocked: dbl.defaultPrevented, inputGestureAllowed,
+        bodyTouch: getComputedStyle(document.body).touchAction, viewTouch: getComputedStyle(view).touchAction,
+        bodyOverscroll: getComputedStyle(document.body).overscrollBehavior
+      };
+    })()`);
+    assert.match(iosZoomCheck.meta, /user-scalable=no/);
+    assert.match(iosZoomCheck.meta, /maximum-scale=1/);
+    assert.equal(iosZoomCheck.gestureBlocked, true);
+    assert.equal(iosZoomCheck.dblclickBlocked, true);
+    assert.equal(iosZoomCheck.inputGestureAllowed, true);
+    assert.equal(iosZoomCheck.bodyTouch, 'none');
+    assert.equal(iosZoomCheck.viewTouch, 'none');
+
+    const diagSelectionCheck = await ev(`(() => {
+      window.__zlDiag.show();
+      const panel = document.getElementById('zlDiagPanel');
+      const pre = panel.querySelector('pre');
+      const btn = panel.querySelector('button');
+      const pcs = getComputedStyle(panel), bcs = getComputedStyle(pre);
+      const cm = new Event('contextmenu', {bubbles: true, cancelable: true}); pre.dispatchEvent(cm);
+      const ss = new Event('selectstart', {bubbles: true, cancelable: true}); pre.dispatchEvent(ss);
+      const input = document.createElement('input'), ta = document.createElement('textarea');
+      document.body.append(input, ta);
+      const ics = getComputedStyle(input), tcs = getComputedStyle(ta);
+      const icm = new Event('contextmenu', {bubbles: true, cancelable: true}); input.dispatchEvent(icm);
+      const out = {
+        panelSelect: pcs.userSelect, panelWebkitSelect: pcs.getPropertyValue('-webkit-user-select'), preSelect: bcs.userSelect,
+        preWebkitSelect: bcs.getPropertyValue('-webkit-user-select'), btnSelect: getComputedStyle(btn).userSelect,
+        menuBlocked: cm.defaultPrevented, selectStartBlocked: ss.defaultPrevented,
+        inputSelect: ics.userSelect, textareaSelect: tcs.userSelect, inputContextAllowed: !icm.defaultPrevented,
+        copyExportButtons: !!panel.querySelector('button') && typeof window.__zlDiag.export === 'function'
+      };
+      input.remove(); ta.remove(); window.__zlDiag.hide();
+      return out;
+    })()`);
+    assert.equal(diagSelectionCheck.panelSelect, 'none');
+    assert.equal(diagSelectionCheck.panelWebkitSelect, 'none');
+    assert.equal(diagSelectionCheck.preSelect, 'none');
+    assert.equal(diagSelectionCheck.preWebkitSelect, 'none');
+    assert.equal(diagSelectionCheck.btnSelect, 'none');
+    assert.equal(diagSelectionCheck.menuBlocked, true);
+    assert.equal(diagSelectionCheck.selectStartBlocked, true);
+    assert.equal(diagSelectionCheck.inputSelect, 'text');
+    assert.equal(diagSelectionCheck.textareaSelect, 'text');
+    assert.equal(diagSelectionCheck.inputContextAllowed, true);
+    assert.equal(diagSelectionCheck.copyExportButtons, true);
+
     const flight = await ev(`(() => {
       yardView();
       switchFly97();
@@ -234,20 +293,36 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     const failLandingCheck = await ev(`(() => {
       yardView();
       switchFly97();
-      x=500; z=500; y=50;
-      const before={x,y,z};
+      const start={x,z,y,yaw,pitch};
+      keys.add('KeyW'); for(let i=0;i<1000;i++) stepBody(0.05); keys.delete('KeyW');
+      const far={x,y,z,yaw,pitch};
+      const movedFar=Math.hypot(far.x-start.x,far.z-start.z)>20;
+      const flyBefore=!!flyOrigin97;
+      const ariaBefore=document.getElementById('fly97').getAttribute('aria-pressed');
+      const clsBefore=document.body.classList.contains('flying97');
       switchFly97();
-      const kept=!!flyOrigin97 && x===before.x && y===before.y && z===before.z && document.body.classList.contains('flying97') && document.getElementById('fly97').getAttribute('aria-pressed')==='true';
+      const kept=!!flyOrigin97 && x===far.x && y===far.y && z===far.z && yaw===far.yaw && pitch===far.pitch
+        && document.body.classList.contains('flying97') && document.getElementById('fly97').getAttribute('aria-pressed')==='true';
       const msg=document.getElementById('notice').textContent;
-      x=0; z=(BS+AS)/2+radius53+2.135; y=groundHeight(x,z)+0.5;
+      keys.add('KeyS');
+      let guard=0;
+      while(Math.hypot(x-start.x,z-start.z)>1 && guard<1200){ stepBody(0.05); guard++; }
+      keys.delete('KeyS');
+      const back={x,z,y};
+      const nearStart=Math.hypot(back.x-start.x,back.z-start.z)<=1;
       switchFly97();
-      const exited=flyOrigin97===null && !document.body.classList.contains('flying97') && Number.isFinite(x) && Number.isFinite(y) && groundOK(x,z,true);
+      const exited=flyOrigin97===null && !document.body.classList.contains('flying97')
+        && document.getElementById('fly97').getAttribute('aria-pressed')!=='true'
+        && Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)
+        && Math.hypot(x-back.x,z-back.z)<=6.5 && ground===true && groundOK(x,z,true);
       yardView();
-      return {kept,msg,exited,flyAfter:!!flyOrigin97};
+      return {movedFar,flyBefore,ariaBefore,clsBefore,kept,msg,nearStart,exited,flyAfter:!!flyOrigin97};
     })()`);
-    assert.equal(failLandingCheck.kept, true, 'failed landing must keep flight state and coordinates');
+    assert.equal(failLandingCheck.movedFar, true, 'flight movement should reach a far location');
+    assert.equal(failLandingCheck.kept, true, 'failed landing must keep flight state, view and coordinates');
     assert.ok(/安全落点/.test(failLandingCheck.msg), failLandingCheck.msg);
-    assert.equal(failLandingCheck.exited, true, 'after moving to a safe area, flight exit must work');
+    assert.equal(failLandingCheck.nearStart, true, 'real flight movement should return near the takeoff area');
+    assert.equal(failLandingCheck.exited, true, 'after moving via actual flight controls to a safe area, exit must work');
     assert.equal(failLandingCheck.flyAfter, false);
 
     const landingCheck = await ev(`(() => {
@@ -264,7 +339,7 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
         const legal = ground
           ? (groundOK(x,z,true) && !trackHit(x,z,-1) && !benchAt(x,z) && Number.isFinite(y))
           : (() => { const fl=clamp(Math.round(y/H),0,5), t=support(x,z,y); return Number.isFinite(t) && Math.abs(t-y)<.34 && !hallBlocked(x,z,fl) && !wcHit(x,z,fl) && !swingHit(x,z,fl) && !trackHit(x,z,fl) && !blocked68(plans[fl],x,z,.164,false); })();
-        out.push({f,on,legal,ok:flyOrigin97===null&&!flight&&dy===0&&v===0&&jumpsUsed===0&&Number.isFinite(y)&&Math.hypot(x-end.x,z-end.z)<20,ground});
+        out.push({f,on,legal,ok:flyOrigin97===null&&!flight&&dy===0&&v===0&&jumpsUsed===0&&Number.isFinite(y)&&Math.hypot(x-end.x,z-end.z)<=LANDING_MAX_DIST+0.01,ground});
       }
       yardView();
       return out;

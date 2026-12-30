@@ -104,10 +104,13 @@
  function show(){
   if(state.panel){state.panel.hidden=false;renderPanel();return}
   const p=document.createElement('div');p.id='zlDiagPanel';
-  p.style.cssText='position:fixed;right:8px;top:48px;z-index:2147483000;max-width:92vw;max-height:52vh;overflow:auto;background:rgba(13,17,23,.93);color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 6px 24px rgba(0,0,0,.35)';
-  const pre=document.createElement('pre');pre.style.cssText='margin:0 0 6px;white-space:pre-wrap';
+  const noSelect='-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
+  p.style.cssText='position:fixed;right:8px;top:48px;z-index:2147483000;max-width:92vw;max-height:52vh;overflow:auto;background:rgba(13,17,23,.93);color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 6px 24px rgba(0,0,0,.35);'+noSelect;
+  p.addEventListener('contextmenu',function(ev){if(ev.cancelable)ev.preventDefault()},{passive:false});
+  p.addEventListener('selectstart',function(ev){if(ev.cancelable)ev.preventDefault()},{passive:false});
+  const pre=document.createElement('pre');pre.style.cssText='margin:0 0 6px;white-space:pre-wrap;'+noSelect;
   const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
-  const mk=function(text,fn){const x=document.createElement('button');x.textContent=text;x.style.cssText='padding:4px 8px;border-radius:6px;border:1px solid #444c56;background:#22272e;color:#c9d1d9';x.onclick=fn;row.append(x)};
+  const mk=function(text,fn){const x=document.createElement('button');x.textContent=text;x.style.cssText='padding:4px 8px;border-radius:6px;border:1px solid #444c56;background:#22272e;color:#c9d1d9;'+noSelect;x.onclick=fn;row.append(x)};
   mk('导出 JSON',download);mk('复制',copy);mk('刷新',renderPanel);mk('关闭',function(){p.hidden=true});
   p.append(pre,row);document.body.append(p);
   state.panel=p;renderPanel();
