@@ -91,8 +91,8 @@
 - 飞行退出不再恢复起飞点，也不在搜索失败时使用未验证的固定坐标：`landing97()` 对候选用 `groundOK` / `support` / `blocked68` / `hallBlocked` / `wcHit` / `swingHit` / `trackHit` 再次校验；找不到安全落点时保留 `flyOrigin97`、当前坐标与飞行 UI，并提示移动到开阔区域。
 - `switchFly97()` 成功退出时保留终点附近安全落点与视角，清理 `dy/v/jumpsUsed/flight` 并恢复普通移动；失败不清理飞行状态。
 - 摇杆与长按控制：按 `pointerId` 管理，`window` 级 `pointermove/pointerup/pointercancel` 收尾，触摸不因过早 `lostpointercapture` 丢状态；`rise97/sink97` 按住状态独立清理；`stop()` 同步复位摇杆；游戏控件局部禁用 iOS 长按 callout/selection/contextmenu，输入控件不受影响。
-- 验证：`node tools/build.cjs --check`、`npm test`、`npm run test:runtime`、`npm run test:all` 见下文测试结果；所有浏览器数据为 Chromium/Edge headless 模拟，**未做真实 iPhone 真机验证**。
-- 最新代码提交：见 Git 提交记录（本轮提交在本文件写入后由分支 `feat/mobile-performance-stability` 推送；不修改 `main`）。
+- 验证：`node tools/build.cjs --check`（`Campus build OK 4016189`）、`npm test`（4/4 pass）、`npm run test:runtime`（1/1 pass，约 7.7s）、`npm run test:all`（5/5 pass，约 10.8s）；所有浏览器数据为 Chromium/Edge headless 390×844 DPR3 模拟，**未做真实 iPhone 真机验证**。新增测试覆盖：正常/1/3/5 层安全落地与支撑面/碰撞校验、地图外找不到落点时保持飞行状态和坐标、移回安全区域后可退出。
+- 最新代码提交：`2eaa1c5`（`fix: reject unsafe flight landings and cover landing regressions`，已推送到 `origin/feat/mobile-performance-stability`；本报告文档提交紧随其后；不修改 `main`、不合并、不创建 PR、不部署）。
 
 ## 1. 加载流程图
 
