@@ -2,7 +2,7 @@
 
 > 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
 > 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 最新基线 commit：`a436e10`（iOS 交互修复，已推送分支；此前提交 `861c449`、`81a73a86` 等）；本轮安全落点/兜底修复提交见下文 Git 记录；未合并/部署到公网
+> 最新代码 commit：`6aa9f67`（本轮 iOS 三问题修复：页面缩放、飞行退出落点距离、诊断面板文本选择，已推送 `feat/mobile-performance-stability`）；此前提交 `deed76a`、`2eaa1c5`、`a436e10`、`861c449` 等；未合并/部署到公网
 > 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
 
 ## A. 版本信息
@@ -41,6 +41,9 @@
 | `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 5 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
 | 运行时测试内：低档加载/画质/阴影/DPR | 通过 | 390×844 DPR3 模拟，画质 low 解析正确 |
 | 运行时测试内：飞行切换/移动/上升/退出安全落地 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后保留终点附近坐标，验证合法支撑面与无碰撞 |
+| 运行时测试内：iOS 页面缩放策略 | 通过（Chromium 模拟） | viewport 含 `minimum-scale=1/maximum-scale=1/user-scalable=no`；`gesturestart/gesturechange/gestureend/dblclick` 在 3D 页面被 `preventDefault`，输入框不拦截；html/body/view `touch-action:none`、`overscroll-behavior:none`；真实 iOS Safari 手势仍需真机验证 |
+| 运行时测试内：飞行退出失败保持状态（实际移动） | 通过（Chromium 模拟） | `yardView → switchFly97 → KeyW 1000 步离开安全区 → switchFly97`：位置/视角/`flyOrigin97`/`aria-pressed`/`flying97` 全保持，提示包含“安全落点”；再通过 `KeyS` 实际飞回起点附近后退出成功，落点距离当前飞行位置 ≤ `LANDING_MAX_DIST=6.5`；没有通过测试直接改 x/y/z 模拟移动 |
+| 运行时测试内：诊断面板防选择 | 通过（Chromium 模拟） | `#zlDiagPanel`、`pre`、按钮计算样式 `user-select/ -webkit-user-select: none`；`contextmenu`/`selectstart` 在面板内被阻止；`input/textarea` 仍为 `user-select:text` 且 contextmenu 不被阻止；复制/导出 API 仍存在 |
 | 运行时测试内：性能统计 | 通过 | 默认 `autoReset===true`、监视器关闭时不包装；开启后 `autoReset===false` 并采样；关闭后恢复；`calcStats` 含 RAF FPS/实际渲染帧/调用数口径；空闲帧不启动 GPU Query |
 | 运行时测试内：错误 UI/重试/增强失败/context 逻辑 | 通过 | 失败可显示重试与兼容按钮并恢复；增强失败只提示不阻塞 |
 | 运行时测试内：auto 模式动态调节 | 通过 | `__zlDynQ.active===true`，空闲/失焦重置采样，实际渲染帧采样计数 +1，最低比例 `0.75` 且 renderer 像素比不低于下限 |
@@ -229,3 +232,23 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 - `package.json` 的 `engines.node` 为 `>=24`，README 与 REPORT 均要求 Node.js 24+；当前本机测试环境为 `v24.19.0`。
 - 为防止旧版 Node 直接抛出 `node:sqlite` 等底层错误，已在 `tools/build.cjs`、`tools/bake.cjs` 启动处加入版本检查；`server/local.mjs` 改为延迟加载 `node:sqlite`，在 Node <24 时先输出明确的中文升级提示并退出（作为模块导入时抛出明确错误）。
 - `tests/lan.test.mjs` 增加 `nodeVersionOk` 与最低版本 24 的断言。
+
+## 17. 本轮 iOS 移动端问题修复（2026-12-30）
+
+### 修改内容
+
+| 问题 | 文件 | 修复 | 桌面/回归影响 |
+|---|---|---|---|
+| 操作时整个页面被 iOS 浏览器缩放 | `src/page.html`、`src/style.css` | viewport 增加 `minimum-scale=1`；bootstrap 监听 `gesturestart/gesturechange/gestureend` 与 `dblclick`，在 3D/UI 区域 `preventDefault`，但 `input/textarea/select/[contenteditable="true"]` 不拦截；html/body/`#view` 加 `touch-action:none`、`overscroll-behavior:none`、text-size-adjust；给控件和面板补 `-webkit-touch-callout:none`，输入框/文本域显式允许文本选择 | 页面对桌面鼠标/键盘操作无影响；双击 canvas 的 pointer lock 回调仍执行（仅阻止浏览器页面缩放默认行为） |
+| 飞行退出安全落点搜索过远导致传送 | `src/navigation.js` | 新增 `LANDING_MAX_DIST=6.5`；`landing97()` 只搜索 6.5m 内候选点，移除 20..80m 的固定半径兜底；候选仍经 `landingSafe97/groundOK/support/blocked68/hallBlocked/...` 校验，找不到时返回 `null`；`switchFly97()` 保持原坐标/视角/飞行状态与按钮并提示移动到开阔区域 | 不再自动传送到远处；行走和正常落地逻辑不变 |
+| 诊断面板 JSON 长按触发文本选择 | `src/diag.js`、`src/style.css` | 诊断面板、`pre`、按钮显式加 `-webkit-user-select:none;user-select:none;-webkit-touch-callout:none`；面板内阻止 `contextmenu` 与 `selectstart`；输入框/textarea/可编辑区域仍可选择；复制/导出逻辑不变 | 仅影响诊断面板，不影响页面其他地方与表单输入 |
+
+### 验证结果
+
+- `node tools/build.cjs --check`：**通过**（`Campus build OK 4017730`）
+- `npm test`：**通过**（4/4：community、LAN、server、Node 版本检查）
+- `npm run test:runtime`：**通过**（1/1，Chromium/Edge headless 390×844 DPR3 模拟，约 11s）
+- `npm run test:all`：**通过**（5/5，含新增 iOS 缩放/诊断选择/实际移动落点断言）
+- `tests/runtime.test.mjs` 保留原有摇杆、多指、pointercancel、长按上升/下降等断言；新增实际飞行移动（KeyW 离场 → 失败保持 → KeyS 回场 → 正常退出）测试，不直接改 x/y/z 模拟移动
+- **真实 iPhone 17 Pro Max / iOS 27.2.1（Safari 与 Edge）未执行**：iOS WebKit 的 `gesture*` 事件、真实两指捏合、长按 callout/文本选择、真实触摸摇杆与飞行按钮仍需真机验收；桌面 Chromium 模拟不能等同于 iOS Safari 行为
+- 最新代码提交：`6aa9f67094fdcc09921464a83ed09497a7ed2558`（`fix: iOS 页面缩放、飞行退出落点距离限制与诊断面板文本选择`，提交到 `feat/mobile-performance-stability` 并推送到 `origin/feat/mobile-performance-stability`；本报告文档提交紧随其后，不改 `main`、不合并、不创建 PR、不部署）
