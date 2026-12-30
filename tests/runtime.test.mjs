@@ -158,9 +158,12 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
       const flyingClass = document.body.classList.contains('flying97');
       const aria = document.getElementById('fly97').getAttribute('aria-pressed') === 'true';
       switchFly97();
+      const legal = ground
+        ? (groundOK(x,z,true) && !trackHit(x,z,-1) && !benchAt(x,z) && Number.isFinite(y))
+        : (() => { const f=clamp(Math.round(y/H),0,5), t=support(x,z,y); return Number.isFinite(t) && Math.abs(t-y)<.34 && !hallBlocked(x,z,f) && !wcHit(x,z,f) && !swingHit(x,z,f) && !trackHit(x,z,f) && !blocked68(plans[f],x,z,.164,false); })();
       return { on: true, moved: Math.hypot(b.x-a.x, b.z-a.z) > 0, rose: b.y > a.y + 0.01, flyingClass, aria,
         exited: flyOrigin97 === null && Math.hypot(x-b.x, z-b.z) < 0.05 && Math.hypot(x-a.x, z-a.z) > 0.001,
-        yawKept: Math.abs(yaw-b.yaw) < 1e-9, pitchKept: Math.abs(pitch-b.pitch) < 1e-9,
+        yawKept: Math.abs(yaw-b.yaw) < 1e-9, pitchKept: Math.abs(pitch-b.pitch) < 1e-9, legal,
         cleaned: dy === 0 && v === 0 && jumpsUsed === 0 && flight === null && !document.body.classList.contains('flying97') && Number.isFinite(y) && ground === true
       };
     })()`);
@@ -173,6 +176,7 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(flight.yawKept, true);
     assert.equal(flight.pitchKept, true);
     assert.equal(flight.cleaned, true);
+    assert.equal(flight.legal, true);
 
     const pointerCheck = await ev(`(() => {
       const joy = document.getElementById('joystick'), knob = document.getElementById('knob');
@@ -227,6 +231,25 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(pointerCheck.cssTouch, 'none');
     assert.equal(pointerCheck.cssSelect, 'none');
 
+    const failLandingCheck = await ev(`(() => {
+      yardView();
+      switchFly97();
+      x=500; z=500; y=50;
+      const before={x,y,z};
+      switchFly97();
+      const kept=!!flyOrigin97 && x===before.x && y===before.y && z===before.z && document.body.classList.contains('flying97') && document.getElementById('fly97').getAttribute('aria-pressed')==='true';
+      const msg=document.getElementById('notice').textContent;
+      x=0; z=(BS+AS)/2+radius53+2.135; y=groundHeight(x,z)+0.5;
+      switchFly97();
+      const exited=flyOrigin97===null && !document.body.classList.contains('flying97') && Number.isFinite(x) && Number.isFinite(y) && groundOK(x,z,true);
+      yardView();
+      return {kept,msg,exited,flyAfter:!!flyOrigin97};
+    })()`);
+    assert.equal(failLandingCheck.kept, true, 'failed landing must keep flight state and coordinates');
+    assert.ok(/安全落点/.test(failLandingCheck.msg), failLandingCheck.msg);
+    assert.equal(failLandingCheck.exited, true, 'after moving to a safe area, flight exit must work');
+    assert.equal(failLandingCheck.flyAfter, false);
+
     const landingCheck = await ev(`(() => {
       const out=[];
       for(const f of [1,3,5]){
@@ -238,7 +261,10 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
         keys.delete('KeyW'); keys.delete('Space');
         const end={x,z,y};
         switchFly97();
-        out.push({f,on,ok:flyOrigin97===null&&!flight&&dy===0&&v===0&&jumpsUsed===0&&Number.isFinite(y)&&Math.hypot(x-end.x,z-end.z)<20,ground});
+        const legal = ground
+          ? (groundOK(x,z,true) && !trackHit(x,z,-1) && !benchAt(x,z) && Number.isFinite(y))
+          : (() => { const fl=clamp(Math.round(y/H),0,5), t=support(x,z,y); return Number.isFinite(t) && Math.abs(t-y)<.34 && !hallBlocked(x,z,fl) && !wcHit(x,z,fl) && !swingHit(x,z,fl) && !trackHit(x,z,fl) && !blocked68(plans[fl],x,z,.164,false); })();
+        out.push({f,on,legal,ok:flyOrigin97===null&&!flight&&dy===0&&v===0&&jumpsUsed===0&&Number.isFinite(y)&&Math.hypot(x-end.x,z-end.z)<20,ground});
       }
       yardView();
       return out;
@@ -246,6 +272,7 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(landingCheck.length, 3);
     for (const r of landingCheck) {
       assert.equal(r.on, true, 'flight should start at floor ' + r.f);
+      assert.equal(r.legal, true, 'landing must be supported and collision-free at floor ' + r.f + ': ' + JSON.stringify(r));
       assert.equal(r.ok, true, 'flight exit should land safely at floor ' + r.f + ': ' + JSON.stringify(r));
     }
 

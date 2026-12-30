@@ -2,7 +2,7 @@
 
 > 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
 > 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 修改后 commit：`3544179`（基础功能/合并提交）；审查修正提交：`81a73a864c6835b9c13e8bb641ba6c059a87ff17`（父提交 `60eeea707792a4a74490cd9838d7de2d592f119b`；本地提交，未强推、未合并/部署到公网）
+> 最新基线 commit：`a436e10`（iOS 交互修复，已推送分支；此前提交 `861c449`、`81a73a86` 等）；本轮安全落点/兜底修复提交见下文 Git 记录；未合并/部署到公网
 > 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
 
 ## A. 版本信息
@@ -19,7 +19,7 @@
 |---|---|---|
 | `src/core.js` | 画质档位扩展为 `自动/低/中/高`（`?q=`、`localStorage.ZL.quality`、设备解析）；`QS` 渲染像素比/阴影/photo48 分辨率/循环次数/MSAA；Renderer `antialias` 三档统一为 `false`（高档 MSAA 通过 RenderTarget `samples:4` 实现）；保留上游 `phone98/rotated99/viewDelta99` 旋转与 `MOBILE_TILE` shader、`polygonOffset`；Context Lost/Restored 提示与恢复；新增 `auto` 模式下的保守动态 DPR 控制 `dynQ`（2.5s 窗口、冷却与迟滞、只调渲染像素比、不重建场景；只统计连续活跃渲染帧，空闲/失焦/后台清空采样并重置基准；渲染像素比下限 `0.75`） | 降低手机像素/阴影/光照后处理成本，保持桌面可用；不改变几何与校园布局。JS 行为增加少量质量选择逻辑 |
 | `src/render.js` | 保留上游 `flyOrigin97`/`switchFly97` 飞行、`stick98` 触摸摇杆、按键绑定；接入渐进式初始化与 photo48 基础/增强流程；每帧在有渲染时调用 `dynQ.tick`；保留性能监视器 begin/end 钩子（监视器默认关闭时钩子为空操作） | 保证基础场景可尽早进入；避免空闲帧误判自动降质；桌面渲染路径不变 |
-| `src/navigation.js` | 基础构建拆成 `plan/standard/yardBase/crown/ceilings/flush/tracks/autumn/index`；延迟细节任务（教室家具/庭院/植被/办公室等）按帧预算执行；photo48 base/enhance 渐进；移除旧 `freeFly` 接口，适配上游 `switchFly97`；`pendingDetailTasks` 每次重建前清空；飞行中暂停后台细节任务 | 减少首屏长任务和重复构建；不重写导航，保留上游飞行和返回起飞点 |
+| `src/navigation.js` | 基础构建拆成 `plan/standard/yardBase/crown/ceilings/flush/tracks/autumn/index`；延迟细节任务（教室家具/庭院/植被/办公室等）按帧预算执行；photo48 base/enhance 渐进；移除旧 `freeFly` 接口，适配上游 `switchFly97`；`pendingDetailTasks` 每次重建前清空；飞行中暂停后台细节任务 | 减少首屏长任务和重复构建；不重写导航，保留上游飞行接口；退出保留终点附近的安全落点，找不到落点时不强行退出 |
 | `src/landscape.js` | 庭院 `yardBase/yardGarden/yardTrees` 分段；`first.rear`/garden 元数据提前；植被叶片批次、低/中档松针/岩石细分/几何段数简化；保留 `flush` 空间分区 | 降低植被/远景 GPU 与首建成本，避免 `groundOK` 读未定义 `first.rear` 崩溃 |
 | `src/building.js` | 教室家具集合分段 `roomSets`；低档 `focusRooms` 仅玩家所在教室显示完整家具（`!flyOrigin97`）；`focusOffices` 保护 `r.group`；桌面仍完整显示；家具挤出/曲面分段按档位降低（修复过低导致孔洞变菱形） | 减少低档 Draw Calls/Triangles，同时避免飞行时错误裁剪；桌面视觉默认不变 |
 | `src/grounds.js` / `src/stairs.js` / `src/terrace.js` | 首层/走廊/侧厅拆为延迟任务；楼梯几何段数按档位；保留上游改动 | 分摊首屏构建，降低几何复杂度 |
@@ -28,8 +28,8 @@
 | `server/local.mjs` | 默认只监听 `127.0.0.1`，显式 `--host 0.0.0.0` 才开放 LAN；Host/Origin/请求体/路径穿越校验；启动打印本机/LAN 地址与提示 | 避免误暴露管理接口；显式开放 LAN 的行为与说明一致 |
 | `tools/build.cjs` | 构建顺序加入 `perf`，脚本阶段标记 `__zlMark`，`--check` 校验生成文件一致 | 保持原构建架构，能检测 index.html 过期 |
 | `tests/lan.test.mjs`（新增） | 默认主机/参数解析、Host 白名单、静态/404/路径穿越拒绝、同源 API | 服务端安全自动化测试 |
-| `tests/runtime.test.mjs`（新增/适配） | Chromium/Edge 无头测试：通过 `EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 或平台常见路径查找浏览器，失败时保留 stderr 与控制台错误；低档加载与画质参数（含 `antialias:false` 与上下文属性）、上游 `switchFly97/stepBody` 飞行与返回起飞点、性能监视器默认关闭/开启采样/关闭恢复/多次开关不重复包装/GPU query 释放、`calcStats` 口径、错误/重试/增强失败 UI；`auto` 模式 `__zlDynQ` 空闲重置、实际渲染采样、失焦重置与最小比例 0.75；移动 UA 竖屏模拟 `phone98/rotated99/viewDelta99` 旋转逻辑 | 验证合并后两套改动没有互相破坏 |
-| `README.md` / `REPORT.md` | 更新画质/自动调节、飞行退出返回起飞点、加载/监视器/服务端说明与本报告 | 使用与验证文档与实现一致 |
+| `tests/runtime.test.mjs`（新增/适配） | Chromium/Edge 无头测试：通过 `EDGE_PATH`/`CHROME_PATH`/`BROWSER_PATH` 或平台常见路径查找浏览器，失败时保留 stderr 与控制台错误；低档加载与画质参数（含 `antialias:false` 与上下文属性）、上游 `switchFly97/stepBody` 飞行与退出安全落地（保留终点附近位置、验证支撑面与碰撞、失败保持飞行状态）、性能监视器默认关闭/开启采样/关闭恢复/多次开关不重复包装/GPU query 释放、`calcStats` 口径、错误/重试/增强失败 UI；`auto` 模式 `__zlDynQ` 空闲重置、实际渲染采样、失焦重置与最小比例 0.75；移动 UA 竖屏模拟 `phone98/rotated99/viewDelta99` 旋转逻辑 | 验证合并后两套改动没有互相破坏 |
+| `README.md` / `REPORT.md` | 更新画质/自动调节、飞行退出安全落地、加载/监视器/服务端说明与本报告 | 使用与验证文档与实现一致 |
 | `index.html` | 由 `tools/build.cjs` 重新生成 | 生成物与源码一致 |
 
 ## C. 测试结果
@@ -40,7 +40,7 @@
 | `node tools/build.cjs --check` | 通过 | 源码与 index.html 一致 |
 | `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 5 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
 | 运行时测试内：低档加载/画质/阴影/DPR | 通过 | 390×844 DPR3 模拟，画质 low 解析正确 |
-| 运行时测试内：飞行切换/移动/上升/退出返回原点 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后坐标/高度回到起飞点 |
+| 运行时测试内：飞行切换/移动/上升/退出安全落地 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后保留终点附近坐标，验证合法支撑面与无碰撞 |
 | 运行时测试内：性能统计 | 通过 | 默认 `autoReset===true`、监视器关闭时不包装；开启后 `autoReset===false` 并采样；关闭后恢复；`calcStats` 含 RAF FPS/实际渲染帧/调用数口径；空闲帧不启动 GPU Query |
 | 运行时测试内：错误 UI/重试/增强失败/context 逻辑 | 通过 | 失败可显示重试与兼容按钮并恢复；增强失败只提示不阻塞 |
 | 运行时测试内：auto 模式动态调节 | 通过 | `__zlDynQ.active===true`，空闲/失焦重置采样，实际渲染帧采样计数 +1，最低比例 `0.75` 且 renderer 像素比不低于下限 |
@@ -77,7 +77,7 @@
 2. 主路 → 教学楼：普通行走/触屏摇杆/视角拖动；确认进入室内、门/楼梯不卡住。
 3. 贴近墙面观察：靠近外墙瓷砖、走廊墙面，停留 5–10 秒缓慢转头/移动，观察是否闪烁（Moire/Z-fighting/阴影伪影）；同时记下设备型号、浏览器版本、画质档位、是否开启抗锯齿/阴影。
 4. 绕楼：沿建筑四周走动，看墙面纹理、窗户反射、植物 LOD 是否突然消失/跳变。
-5. 飞行俯瞰：点右上角飞行图标（或键盘 B）；按住手机上升/下降/加速按钮 + 左摇杆 + 右拖动视角，确认多指不冲突；穿越楼板/墙面；退出飞行确认回到起飞点和原视角。
+5. 飞行俯瞰：点右上角飞行图标（或键盘 B）；按住手机上升/下降/加速按钮 + 左摇杆 + 右拖动视角，确认多指不冲突；穿越楼板/墙面；退出飞行确认停在飞行终点附近安全落点并保持视角；找不到安全落点时应提示并保持飞行。
 6. 连续运行 10 分钟：室内外切换、飞行/落地、切后台/回来、旋转横竖屏，观察卡顿、黑屏、WebGL Context Lost、FPS 面板（点「性能」打开），并可在入口/庭院/教室/植被分别跑「开始基准测试」后导出 JSON。
 7. 记录项目：手机型号/OS/浏览器、WebGL 版本/GPU、是否发生闪烁或崩溃、首屏可控制时间、最大卡顿、运行 10 分钟后帧率、Context Lost 次数、导出 JSON 文件。
 
@@ -85,6 +85,14 @@
 
 - 原因：当前为合并后的本地独立分支，尚未向 `main`/`zhilan.bond` 推送或合并；等待确认后再提交 PR。
 - 本地分支：`feat/mobile-performance-stability`；功能/合并提交 `3544179`；本报告更新提交紧随其后在同一分支。
+
+## 本轮交互与安全落点修复（基于 `a436e10`）
+
+- 飞行退出不再恢复起飞点，也不在搜索失败时使用未验证的固定坐标：`landing97()` 对候选用 `groundOK` / `support` / `blocked68` / `hallBlocked` / `wcHit` / `swingHit` / `trackHit` 再次校验；找不到安全落点时保留 `flyOrigin97`、当前坐标与飞行 UI，并提示移动到开阔区域。
+- `switchFly97()` 成功退出时保留终点附近安全落点与视角，清理 `dy/v/jumpsUsed/flight` 并恢复普通移动；失败不清理飞行状态。
+- 摇杆与长按控制：按 `pointerId` 管理，`window` 级 `pointermove/pointerup/pointercancel` 收尾，触摸不因过早 `lostpointercapture` 丢状态；`rise97/sink97` 按住状态独立清理；`stop()` 同步复位摇杆；游戏控件局部禁用 iOS 长按 callout/selection/contextmenu，输入控件不受影响。
+- 验证：`node tools/build.cjs --check`、`npm test`、`npm run test:runtime`、`npm run test:all` 见下文测试结果；所有浏览器数据为 Chromium/Edge headless 模拟，**未做真实 iPhone 真机验证**。
+- 最新代码提交：见 Git 提交记录（本轮提交在本文件写入后由分支 `feat/mobile-performance-stability` 推送；不修改 `main`）。
 
 ## 1. 加载流程图
 
@@ -121,8 +129,8 @@ index.html（内联 bootstrap + 生成脚本）
 ## 4. 文件与测试覆盖
 
 - 文件清单见 B 节；新增 `src/perf.js`、`tests/lan.test.mjs`、`tests/runtime.test.mjs`。
-- 自动化：`npm test`（构建检查 + community + lan）；`npm run test:all`（再加 runtime）；当前已跑 4 个顶层测试全部通过。
-- 浏览器测试（Edge headless）：低档首次加载/画质/阴影/DPR、飞行切换/移动/上升/退出返回原点、性能统计、错误/重试/增强失败 UI、auto 动态比例、移动 UA 竖屏旋转映射均通过。
+- 自动化：`npm test`（构建检查 + community + lan）；`npm run test:all`（再加 runtime）；当前 5 个测试全部通过（构建检查 + community + lan + runtime，含新增飞行落地失败/支撑面断言）。
+- 浏览器测试（Edge headless）：低档首次加载/画质/阴影/DPR、飞行切换/移动/上升/退出安全落地、性能统计、错误/重试/增强失败 UI、auto 动态比例、移动 UA 竖屏旋转映射均通过。
 
 ## 5. 渐进式加载与 A/B/C
 
@@ -145,8 +153,8 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 
 ## 7. 飞行与触控验证
 
-- 合并保留上游 `switchFly97/flyOrigin97`：`B` 切换飞行，再次关闭返回起飞点（位置、视角、落地状态）；桌面 W/S/A/D + Space/C + Shift；手机 `fly97`、`rise97`、`sink97` 与摇杆/视角拖动使用各自 pointerId 与 Pointer Capture；旋转布局用 `rotated99/viewDelta99` 转换触控坐标。
-- `tests/runtime.test.mjs` 通过：触发飞行、W 移动、Space 上升、退出后回到原点并验证 `aria-pressed`/`flying97`；另验证移动 UA 竖屏旋转后的画布逻辑尺寸与视角增量。多指真实手势、iOS Safari 地址栏伸缩需真机验证。
+- 保留上游 `switchFly97/flyOrigin97` 接口：`B` 切换飞行；退出时保留飞行终点附近位置与视角，通过 `landing97()` 查找安全落点（检查 `support`/`groundOK`/`blocked68`/`hallBlocked`/`wcHit`/`swingHit`/`trackHit`），优先同层/较低层，必要时扩大范围找地面；找不到安全落点时提示「附近没有安全落点，请移动到开阔区域后再退出飞行」，保持 `flyOrigin97` 与当前坐标不变。桌面 W/S/A/D + Space/C + Shift；手机 `fly97`、`rise97`、`sink97` 使用按 pointerId 的按住状态，摇杆用 pointerId 管理与 window 级释放，旋转布局用 `rotated99/viewDelta99` 转换触控坐标。
+- `tests/runtime.test.mjs` 通过（Chromium/Edge headless 390×844 DPR3 模拟）：正常飞行退出后保留终点附近位置、保持 yaw/pitch、验证合法支撑面与无碰撞并清理状态；1/3/5 层落地；故意把飞行位置放到地图外时，退出被拒绝且坐标和 `flyOrigin97` 不变，提示安全落点消息，移回安全区域后仍可正常退出。另覆盖摇杆 pointerId/lostpointercapture/pointercancel/多指/长按上升与 contextmenu/CSS 行为，以及移动 UA 竖屏旋转后的画布逻辑尺寸与视角增量。真实 iPhone Safari/Edge 的多指、长按菜单、旋转、切后台与地址栏伸缩仍需真机验证。
 
 ## 8. 性能监视器
 
@@ -201,7 +209,7 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 2. 基础 build + first render 在 CPU 8x 下仍有约 9.8s 长任务（未在合并后重新测真机）；可继续把基础建筑/地面/首帧拆成更细的帧任务，但需权衡复杂度和视觉一致性。
 3. 动态画质当前仅调渲染像素比；若后续有数据支持，可在 `auto` 下谨慎加入阴影/后处理降级，需避免视觉跳变与重复重建。
 4. 植被空间分区/`flush` 与低档 LOD 已保留/加强，但未做所有场景的逐项前后统计；建议在真机用 perf 面板分别在入口/走廊/庭院/植被场景导出 JSON 对比。
-5. 当前工作分支为本地提交，未推送/合并；确认后再创建 PR 或合并到 `main`（不要直接强推）。
+5. 当前工作分支已推送到 `origin/feat/mobile-performance-stability`，未合并 `main`、未创建 PR、未部署。
 
 
 ## 15. 本轮代码审查修正

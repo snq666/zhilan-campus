@@ -208,6 +208,16 @@ function clear83(a,X,Z){
 }
 
 let flyOrigin97=null;
+// Re-validate a candidate with the same collision/support checks used on foot.
+function landingSafe97(q){
+ if(!q||!Number.isFinite(q.X)||!Number.isFinite(q.Z)||!Number.isFinite(q.h))return false;
+ const fl=q.fl??(q.low?0:clamp(Math.round(q.h/H),0,5));
+ if(q.low)return groundOK(q.X,q.Z,true)&&!trackHit(q.X,q.Z,-1)&&!benchAt(q.X,q.Z);
+ const t=support(q.X,q.Z,q.h);
+ return Number.isFinite(t)&&Math.abs(t-q.h)<.34
+  &&!hallBlocked(q.X,q.Z,fl)&&!wcHit(q.X,q.Z,fl)&&!swingHit(q.X,q.Z,fl)&&!trackHit(q.X,q.Z,fl)
+  &&!blocked68(plans[fl],q.X,q.Z,.164,false);
+}
 // Find a nearby safe standing position after leaving flight. Prefer the same
 // floor near the end position, then lower floors, then nearby ground.
 function landing97(fx,fz,fy){
@@ -219,14 +229,14 @@ function landing97(fx,fz,fy){
  for(let f=start+1;f<=5;f++)order.push(f);
  for(const fl of order){
   if(fl===0){
-   for(const [dx,dz] of off){const q=yardSpot68(fx+dx,fz+dz);if(q)return {...q,fl}}
+   for(const [dx,dz] of off){const q=yardSpot68(fx+dx,fz+dz);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
   }else{
-   for(const [dx,dz] of off){const q=upperSpot68(fx+dx,fz+dz,fl*H);if(q)return {...q,fl}}
+   for(const [dx,dz] of off){const q=upperSpot68(fx+dx,fz+dz,fl*H);const cand=q&&{...q,fl};if(cand&&landingSafe97(cand))return cand}
   }
  }
  for(const r of [20,26,34,44,60,80])for(let i=0;i<24;i++){
   const a=i*Math.PI/12,q=yardSpot68(fx+Math.cos(a)*r,fz+Math.sin(a)*r);
-  if(q)return {...q,fl:0}
+  const cand=q&&{...q,fl:0};if(cand&&landingSafe97(cand))return cand;
  }
  return null;
 }
@@ -237,8 +247,12 @@ function switchFly97(){
  if(active){
   const fx=x,fz=z,fy=y,fyaw=yaw,fpitch=pitch;
   const q=landing97(fx,fz,fy);
-  if(q){x=q.X;z=q.Z;y=q.h;ground=!!q.low}
-  else{x=0;z=(BS+AS)/2+radius53+2.135;y=groundHeight(x,z);ground=true}
+  if(!q){
+   message('附近没有安全落点，请移动到开阔区域后再退出飞行');
+   canvas.focus({preventScroll:true});
+   return;
+  }
+  x=q.X;z=q.Z;y=q.h;ground=!!q.low;
   yaw=fyaw;pitch=clamp(fpitch,-1.47,1.47);
   flyOrigin97=null;flight=null;lowView=false;leanOut=false;
   dy=0;v=0;jumpsUsed=0;bob=0;dirty=true;
