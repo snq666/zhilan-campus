@@ -8,19 +8,11 @@ const schema={wcClear:['卫生间对门净距',6.10,1.80,6.60,.05],
 const defaults=Object.fromEntries(Object.entries(schema).map(([k,v])=>[k,v[1]]));
 let cfg={...defaults};const storeKey='ZL.standard.1-7.v66';
 try{let obj=JSON.parse(localStorage.getItem(storeKey));if(!obj){obj=JSON.parse(localStorage.getItem('ZL.standard.1-7.v65')||localStorage.getItem('ZL.standard.1-7.v32'));if(obj&&(obj.gap===32||obj.gap===33.5))obj.gap=defaults.gap}for(let k in cfg)if(Number.isFinite(obj?.[k]))cfg[k]=clamp(obj[k],schema[k][2],schema[k][3])}catch{}
-const QUALITY=['auto','low','medium','high'],TIERS=['low','medium','high'];
 function pickQuality(){
  const q=(new URLSearchParams(location.search).get('q')||'').toLowerCase();
  if(QUALITY.includes(q))return q;
  try{const s=localStorage.getItem('ZL.quality');if(QUALITY.includes(s))return s}catch{}
  return 'auto';
-}
-function resolveQuality(pref){
- if(pref!=='auto')return pref;
- const coarse=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
- if(!coarse)return 'high';
- const mem=navigator.deviceMemory||0,cores=navigator.hardwareConcurrency||0;
- return mem>=8&&cores>=8?'medium':'low';
 }
 const qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
 const QS=Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}

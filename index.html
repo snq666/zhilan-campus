@@ -386,6 +386,13 @@ THE SOFTWARE.
  const t0=performance.now();
  const state={enabled,events:[],renderer:null,canvas:null,lastSave:0,saveTimer:0,panel:null,timer:0,prev:null};
  function now(){return Math.round(performance.now()-t0)}
+ function safeUrl(u){
+  try{
+   const x=new URL(u,location.href);
+   const origin=x.origin&&x.origin!=='null'?x.origin:'';
+   return origin+x.pathname;
+  }catch(e){return ''}
+ }
  function device(){
   const c=state.canvas,gl=state.renderer&&state.renderer.getContext?state.renderer.getContext():null;
   let ext=null;try{ext=gl&&gl.getExtension('WEBGL_debug_renderer_info')}catch(e){}
@@ -408,12 +415,12 @@ THE SOFTWARE.
    calls:d.render?d.render.calls:0,triangles:d.render?d.render.triangles:0};
  }
  function save(force){
-  if(!enabled&&!force)return;
+  if(!enabled)return;
   const doSave=function(){
    state.saveTimer=0;
    try{
     const rec={v:1,started:Date.now(),lastMark:state.events.length?state.events[state.events.length-1].name:'',lastStage:(window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.current)||'',
-     unclean:true,url:location.href,device:device(),snapshot:snapshot(),events:state.events.slice(-MAX_EVENTS),prev:state.prev||null};
+     unclean:true,url:safeUrl(location.href),device:device(),snapshot:snapshot(),events:state.events.slice(-MAX_EVENTS),prev:state.prev||null};
     localStorage.setItem(KEY,JSON.stringify(rec));
     state.lastSave=Date.now();
    }catch(e){}
@@ -433,18 +440,21 @@ THE SOFTWARE.
   save(force);
  }
  function loadPrev(){
+  if(!enabled)return;
   try{
    const raw=localStorage.getItem(KEY);if(!raw)return;
    const prev=JSON.parse(raw);
    if(prev&&prev.unclean){
-    state.prev={started:prev.started,lastMark:prev.lastMark,lastStage:prev.lastStage,url:prev.url,
+    state.prev={started:prev.started,lastMark:prev.lastMark,lastStage:prev.lastStage,url:safeUrl(prev.url||''),
      device:prev.device,events:(prev.events||[]).slice(-40),snapshot:prev.snapshot||null};
     state.events.push({t:0,name:'prev-unclean',detail:(prev.lastStage||'')+' / '+(prev.lastMark||'')});
    }
   }catch(e){}
  }
  function exportText(){
-  const rec={v:1,started:Date.now(),url:location.href,device:device(),snapshot:snapshot(),
+  const rec={v:1,started:Date.now(),url:safeUrl(location.href),
+   storage:{localOnly:true,key:KEY,maxEvents:MAX_EVENTS,upload:false},
+   device:device(),snapshot:snapshot(),
    events:state.events.slice(-MAX_EVENTS),prev:state.prev||null,
    boot:(window.__zlBoot&&window.__zlBoot.state)||null,perf:(typeof perfMonitor!=='undefined'&&perfMonitor&&perfMonitor.report)?perfMonitor.report():null};
   try{return JSON.stringify(rec,null,2)}catch(e){return '{}'}
@@ -468,13 +478,19 @@ THE SOFTWARE.
   if(!b)return;
   const s=snapshot(),d=device();
   const tail=state.events.slice(-8).map(function(e){return e.t+'ms '+e.name+(e.detail?' '+e.detail:'')}).join('\n');
-  b.textContent='设备诊断 (临时)\nUA: '+d.ua+'\n画质: '+d.quality+'/'+d.qualityPref+' DPR:'+d.dpr+' Canvas:'+(d.canvas?d.canvas.join('x'):'-')+
+  b.textContent='设备诊断（仅保存在本机浏览器，不上传）\nUA: '+d.ua+'\n画质: '+d.quality+'/'+d.qualityPref+' DPR:'+d.dpr+' Canvas:'+(d.canvas?d.canvas.join('x'):'-')+
    '\n几何/纹理: '+s.geometries+' / '+s.textures+'\n本帧 Calls/Tris: '+s.calls+' / '+s.triangles+
    (state.prev?'\n上次会话未正常结束: '+state.prev.lastStage+' / '+state.prev.lastMark:'')+
-   '\n最近事件:\n'+tail;
+   '\n最近事件:\n'+tail+
+   '\n记录范围: 设备/浏览器、画质与渲染计数、最近 '+MAX_EVENTS+' 条事件；保存在 localStorage '+KEY+'。';
  }
+ function startTimer(){
+  if(state.timer)return;
+  state.timer=setInterval(function(){if(state.panel&&!state.panel.hidden)renderPanel()},1000);
+ }
+ function stopTimer(){if(state.timer){try{clearInterval(state.timer)}catch(e){}state.timer=0}}
  function show(){
-  if(state.panel){state.panel.hidden=false;renderPanel();return}
+  if(state.panel){state.panel.hidden=false;renderPanel();startTimer();return}
   const p=document.createElement('div');p.id='zlDiagPanel';
   const noSelect='-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
   p.style.cssText='position:fixed;right:8px;top:48px;z-index:2147483000;max-width:92vw;max-height:52vh;overflow:auto;background:rgba(13,17,23,.93);color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 6px 24px rgba(0,0,0,.35);'+noSelect;
@@ -483,19 +499,27 @@ THE SOFTWARE.
   const pre=document.createElement('pre');pre.style.cssText='margin:0 0 6px;white-space:pre-wrap;'+noSelect;
   const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
   const mk=function(text,fn){const x=document.createElement('button');x.textContent=text;x.style.cssText='padding:4px 8px;border-radius:6px;border:1px solid #444c56;background:#22272e;color:#c9d1d9;'+noSelect;x.onclick=fn;row.append(x)};
-  mk('导出 JSON',download);mk('复制',copy);mk('刷新',renderPanel);mk('关闭',function(){p.hidden=true});
+  mk('导出 JSON',download);mk('复制',copy);mk('刷新',renderPanel);mk('清除数据',clearAll);mk('关闭',hide);
   p.append(pre,row);document.body.append(p);
   state.panel=p;renderPanel();
-  state.timer=setInterval(function(){if(state.panel&&!state.panel.hidden)renderPanel()},1000);
+  startTimer();
  }
- function hide(){if(state.panel)state.panel.hidden=true}
+ function hide(){if(state.panel)state.panel.hidden=true;stopTimer()}
  function toggle(){if(state.panel&&!state.panel.hidden)hide();else show()}
+ function clearAll(){
+  state.events=[];
+  state.prev=null;
+  try{if(state.saveTimer){clearTimeout(state.saveTimer);state.saveTimer=0}}catch(e){}
+  try{localStorage.removeItem(KEY)}catch(e){}
+  renderPanel();
+ }
  function setEnabled(v){
   enabled=!!v;
   try{localStorage.setItem('ZL.diag',enabled?'1':'0')}catch(e){}
-  if(!enabled){state.events=[];hide()}
+  if(!enabled){clearAll();hide()}
+  else renderPanel();
  }
- function clearPrev(){state.prev=null;try{localStorage.removeItem(KEY)}catch(e){}}
+ function clearPrev(){state.prev=null;try{localStorage.removeItem(KEY)}catch(e){}renderPanel()}
  function bind(r){
   state.renderer=r||null;state.canvas=r&&r.domElement?r.domElement:null;
   if(state.canvas&&!state._bound){
@@ -514,14 +538,48 @@ THE SOFTWARE.
    },{once:true});
   }else if(new URLSearchParams(location.search).get('diag')==='1')show();
   document.addEventListener('visibilitychange',function(){mark('visibility',document.hidden?'hidden':'visible')});
-  window.addEventListener('pagehide',function(){mark('pagehide','');try{localStorage.setItem(KEY,JSON.stringify({v:1,started:Date.now(),lastMark:'pagehide',lastStage:(window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.current)||'',unclean:false,url:location.href,device:device(),events:state.events.slice(-40)}))}catch(e){}});
-  window.addEventListener('pageshow',function(){mark('pageshow','');});
+  window.addEventListener('pagehide',function(){
+   if(!enabled)return;
+   mark('pagehide','');
+   try{if(state.saveTimer){clearTimeout(state.saveTimer);state.saveTimer=0}}catch(e){}
+   try{localStorage.setItem(KEY,JSON.stringify({v:1,started:Date.now(),lastMark:'pagehide',lastStage:(window.__zlBoot&&window.__zlBoot.state&&window.__zlBoot.state.current)||'',unclean:false,url:safeUrl(location.href),device:device(),events:state.events.slice(-40),prev:state.prev||null}))}catch(e){}
+   stopTimer();
+  });
+  window.addEventListener('pageshow',function(){mark('pageshow','');if(state.panel&&!state.panel.hidden)startTimer()});
   window.addEventListener('error',function(ev){mark('error',(ev&&ev.message)||'script')});
   window.addEventListener('unhandledrejection',function(ev){mark('error',(ev&&ev.reason&&(ev.reason.message||String(ev.reason)))||'rejection')});
  }catch(e){}
- window.__zlDiag={mark:mark,snapshot:snapshot,export:exportText,download:download,copy:copy,show:show,hide:hide,toggle:toggle,setEnabled:setEnabled,clearPrev:clearPrev,bind:bind,
+ window.__zlDiag={mark:mark,snapshot:snapshot,export:exportText,download:download,copy:copy,show:show,hide:hide,toggle:toggle,setEnabled:setEnabled,clearPrev:clearPrev,clear:clearAll,bind:bind,
   get enabled(){return enabled},get events(){return state.events.slice()},get prev(){return state.prev}};
 })();
+try{window.__zlMark&&window.__zlMark("quality");}catch(e){}
+'use strict';
+/* Shared quality selection helpers (concatenated into the single-file build).
+   Keep this module dependency-free so tests can evaluate it in a VM and the
+   build can keep its existing concatenation order. */
+const QUALITY=['auto','low','medium','high'],TIERS=['low','medium','high'];
+function qualityCaps(){
+ let coarse=false;
+ try{coarse=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)}catch(e){}
+ const ua=(typeof navigator!=='undefined'&&navigator.userAgent)||'';
+ const uad=typeof navigator!=='undefined'&&navigator.userAgentData?navigator.userAgentData.mobile:undefined;
+ coarse=coarse||uad===true||/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+ const mem=(typeof navigator!=='undefined'&&Number(navigator.deviceMemory))||0;
+ const cores=(typeof navigator!=='undefined'&&Number(navigator.hardwareConcurrency))||0;
+ return {coarse:coarse,mem:mem,cores:cores};
+}
+function resolveQuality(pref,caps){
+ if(pref!=='auto')return QUALITY.includes(pref)?pref:'auto';
+ const c=caps||qualityCaps();
+ if(!c.coarse)return 'high';
+ const mem=Number(c.mem)||0,cores=Number(c.cores)||0;
+ // Only downgrade on evidence of constrained hardware. Missing capability
+ // values (common on iOS Safari/Edge) default to medium, never forced low.
+ if(mem>0&&mem<=4)return 'low';
+ if(cores>0&&cores<=2)return 'low';
+ if(mem>0&&mem<=6&&cores>0&&cores<=4)return 'low';
+ return 'medium';
+}
 'use strict';
 try{window.__zlMark&&window.__zlMark('core');}catch(e){}
 if(window.__zlNoWebGL)throw new Error('WebGL unsupported');
@@ -532,19 +590,11 @@ const schema={wcClear:['卫生间对门净距',6.10,1.80,6.60,.05],
 const defaults=Object.fromEntries(Object.entries(schema).map(([k,v])=>[k,v[1]]));
 let cfg={...defaults};const storeKey='ZL.standard.1-7.v66';
 try{let obj=JSON.parse(localStorage.getItem(storeKey));if(!obj){obj=JSON.parse(localStorage.getItem('ZL.standard.1-7.v65')||localStorage.getItem('ZL.standard.1-7.v32'));if(obj&&(obj.gap===32||obj.gap===33.5))obj.gap=defaults.gap}for(let k in cfg)if(Number.isFinite(obj?.[k]))cfg[k]=clamp(obj[k],schema[k][2],schema[k][3])}catch{}
-const QUALITY=['auto','low','medium','high'],TIERS=['low','medium','high'];
 function pickQuality(){
  const q=(new URLSearchParams(location.search).get('q')||'').toLowerCase();
  if(QUALITY.includes(q))return q;
  try{const s=localStorage.getItem('ZL.quality');if(QUALITY.includes(s))return s}catch{}
  return 'auto';
-}
-function resolveQuality(pref){
- if(pref!=='auto')return pref;
- const coarse=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
- if(!coarse)return 'high';
- const mem=navigator.deviceMemory||0,cores=navigator.hardwareConcurrency||0;
- return mem>=8&&cores>=8?'medium':'low';
 }
 const qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
 const QS=Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
