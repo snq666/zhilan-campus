@@ -465,12 +465,13 @@ function sector(){
 
 /* Classroom-only light field. 12 orthographic visibility maps in local classroom
    coordinates. Static furniture is rendered once per set, never per video frame. */
-const photo48=(()=>{
+let photo48=createPhoto48();
+function createPhoto48(){
  const gl48=renderer.getContext();
- const usePost=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&gl48.getParameter(gl48.MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
+ const usePost=!Q_LOW&&POST_CAPABLE;
  if(!usePost){
   let enhanced=true;
-  return {start(){renderer.render(scene,camera)},sample(){},bakes:()=>0,skyBakes:()=>0,
+  return {start(){renderer.render(scene,camera)},sample(){},dispose(){},bakes:()=>0,skyBakes:()=>0,
    prewarm(){renderer.shadowMap.needsUpdate=true;},cancelEnhance(){},prepareBase(){},
    startEnhance(){enhanced=true;dirty=true;renderer.shadowMap.needsUpdate=true;try{window.__zlBoot&&window.__zlBoot.setEnhance('done','基础模式就绪')}catch(e){}},
    ready:()=>true,enhanced:()=>enhanced,usePost:()=>false};
@@ -876,14 +877,21 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
   tasks.push(()=>{setEnhanceUniforms();enhanced=true;active=true;dirty=true;renderer.shadowMap.needsUpdate=true;setEnhanceBadge('done','后台画质增强完成')});
   return tasks;
  }
+ // Do not submit more bake passes while the GPU is still processing the last one.
+ let bakeFence=null;
  function scheduleEnhance(delay){
   if(enhanceScheduled)return;enhanceScheduled=true;const gen=enhanceGen;
   setTimeout(()=>{enhanceScheduled=false;if(gen!==enhanceGen)return;if(document.hidden){scheduleEnhance(800);return}runEnhanceSlice(gen)},delay);
  }
  function runEnhanceSlice(gen){
-  if(gen!==enhanceGen)return;const t0=performance.now();
+  if(gen!==enhanceGen)return;
   try{
-   while(taskPos<taskList.length&&performance.now()-t0<5)taskList[taskPos++]();
+   if(bakeFence){
+    if(gl48.clientWaitSync(bakeFence,0,0)===gl48.TIMEOUT_EXPIRED){scheduleEnhance(24);return}
+    gl48.deleteSync(bakeFence);bakeFence=null;
+   }
+   if(taskPos<taskList.length)taskList[taskPos++]();
+   if(taskPos<taskList.length)bakeFence=gl48.fenceSync(gl48.SYNC_GPU_COMMANDS_COMPLETE,0);
   }catch(err){
    try{console.warn('后台画质增强失败，已保留基础画面',err);setEnhanceBadge('failed',String(err&&err.message||err));}catch{}
    enhanced=true;active=true;taskList=[];return;
@@ -894,9 +902,10 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
  function startEnhance(){
   if(!usePost){enhanced=true;active=true;renderer.shadowMap.needsUpdate=true;dirty=true;try{setEnhanceBadge('done','基础模式就绪')}catch(e){};return;}
   cancelEnhance();enhanced=false;active=false;setEnhanceUniforms();
-  taskList=makeTasks();taskPos=0;setEnhanceBadge('baking','后台画质增强中…');scheduleEnhance(60);
+  taskList=makeTasks();taskPos=0;setEnhanceBadge('baking','后台画质增强中…');scheduleEnhance(Q_HIGH?550:100);
  }
  function cancelEnhance(){
+  if(bakeFence){gl48.deleteSync(bakeFence);bakeFence=null}
   enhanceGen++;taskList=[];taskPos=0;if(enhanceScheduled){enhanceScheduled=false}
  }
  const halton=(i,b)=>{let v=0,s=1;while(i){s/=b;v+=s*(i%b);i=Math.floor(i/b)}return v};
@@ -928,14 +937,14 @@ float edgeHigh=clamp(1.-abs(wn.y),0.,1.);
   if(!usePost||!enhanced){enhanced=!usePost;active=!usePost?true:false;renderer.render(scene,camera);return}
   active=true;sample()
  }
- return {start,sample,bakes:()=>count,skyBakes:()=>passes,prewarm(){
+ function dispose(){
+  cancelEnhance();
+  for(const target of [hemi,raw,avg,...cache.map(slot=>slot.atlas)])target.dispose();
+  for(const resource of [stamp,depth,light.material,lens.material,plane])resource.dispose();
+ }
+ return {start,sample,dispose,bakes:()=>count,skyBakes:()=>passes,prewarm(){
   if(!usePost){enhanced=true;renderer.shadowMap.needsUpdate=true;return}
   bakeCampus();setEnhanceUniforms();for(let i=0;i<4;i++)bake(classes.find(r=>r.style===i));
   enhanced=true;active=true;renderer.shadowMap.needsUpdate=true
  },startEnhance,cancelEnhance,prepareBase:()=>{if(usePost)setEnhanceUniforms()},ready:()=>!usePost||!!(active&&enhanced),enhanced:()=>enhanced,usePost:()=>usePost}
-})();
-
-
-
-
-
+}

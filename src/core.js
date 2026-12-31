@@ -22,10 +22,11 @@ function resolveQuality(pref){
  const mem=navigator.deviceMemory||0,cores=navigator.hardwareConcurrency||0;
  return mem>=8&&cores>=8?'medium':'low';
 }
-const qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
-const QS=Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
+let qualityPref=pickQuality(),quality=resolveQuality(qualityPref),Q_LOW=quality==='low',Q_MED=quality==='medium',Q_HIGH=quality==='high';
+function qualitySettings(){return Q_LOW?{px:1,maxW:1280,aa:false,shadow:1024,res:256,atlas:128,samples:0,ao:4,sky:4,room:8,bloom:4,warm:2,b204:false}
  :Q_MED?{px:1.5,maxW:1920,aa:false,shadow:2048,res:512,atlas:256,samples:0,ao:8,sky:8,room:10,bloom:10,warm:3,b204:true}
- :{px:2,maxW:2880,aa:false,shadow:4096,res:2048,atlas:1024,samples:4,ao:16,sky:16,room:12,bloom:20,warm:5,b204:true};
+ :{px:2,maxW:2880,aa:false,shadow:4096,res:2048,atlas:1024,samples:4,ao:16,sky:16,room:12,bloom:20,warm:5,b204:true}}
+let QS=qualitySettings();
 document.documentElement.setAttribute('data-quality',quality);
 document.documentElement.setAttribute('data-quality-pref',qualityPref);
 const MIN_RENDER_PX=.75;
@@ -33,7 +34,7 @@ let dynPxScale=1;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.055,345),renderer=new T.WebGLRenderer({antialias:QS.aa,powerPreference:'high-performance'});
 const canvas=renderer.domElement;canvas.id='view';canvas.tabIndex=0;canvas.setAttribute('inputmode','none');document.body.prepend(canvas);
 try{window.__zlDiag&&window.__zlDiag.bind(renderer)}catch(e){}
-const POST_OK=!Q_LOW&&renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&renderer.getContext().getParameter(renderer.getContext().MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
+const POST_CAPABLE=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')&&renderer.getContext().getParameter(renderer.getContext().MAX_FRAGMENT_UNIFORM_VECTORS)>=512;
 try{window.__zlMark&&window.__zlMark('renderer');}catch(e){}
 // Keep the control scheme stable across rotation and window resizing.
 const phone98=!!navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
@@ -61,8 +62,10 @@ function resize(){
   root.style.setProperty('--land-h',h+'px');
  }
  camera.aspect=w/h;camera.fov=w>=h?73:86;camera.updateProjectionMatrix();
- renderer.setPixelRatio(Math.max(MIN_RENDER_PX,Math.min(QS.px*dynPxScale,devicePixelRatio||1,QS.maxW/w)));
- renderer.setSize(w,h,false);dirty=true
+ const ratio=Math.max(MIN_RENDER_PX,Math.min(QS.px*dynPxScale,devicePixelRatio||1,QS.maxW/w));
+ if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+  renderer.setDrawingBufferSize(w,h,ratio);
+ dirty=true
 }
 // Inverse of the clockwise rotation, for both look and movement.
 function viewDelta99(dx,dy){return rotated99?[dy,-dx]:[dx,dy]}
@@ -77,12 +80,12 @@ const fill=new T.DirectionalLight(0xfff7ee,.21);fill.position.set(3,6,-4);scene.
 // Conservative dynamic quality: only in auto mode, adjusts render pixel ratio
 // (never geometry/scene layout) with 2.5s windows, cooldown, and hysteresis.
 const dynQ=(()=>{
- const active=qualityPref==='auto';
+ const isAuto=()=>qualityPref==='auto';
  let scale=1,lastChange=0,windowStart=0,lastT=0,intervals=[];
  function setScale(v){v=clamp(Math.round(v*100)/100,MIN_RENDER_PX,1);if(v===scale)return;scale=v;dynPxScale=scale;resize();lastChange=performance.now();try{window.__zlMark&&window.__zlMark('dyn-quality');}catch(e){}}
  function reset(){intervals=[];windowStart=0;lastT=0}
  function tick(now,rendered){
-  if(!active||document.hidden){reset();return;}
+  if(!isAuto()||document.hidden){reset();return;}
   // Only count consecutive frames that actually rendered; an idle RAF or a
   // pause (blur/background) resets the baseline and requires re-warm-up.
   if(!rendered){reset();return;}
@@ -101,12 +104,75 @@ const dynQ=(()=>{
   }
  }
  addEventListener('blur',reset);addEventListener('pageshow',reset);document.addEventListener('visibilitychange',reset);
- return {get active(){return active},get scale(){return scale},get minScale(){return MIN_RENDER_PX},get dpr(){return renderer.getPixelRatio()},get sampleCount(){return intervals.length},tick,reset,setScale};
+ return {restart(){reset();scale=dynPxScale=1;lastChange=performance.now()},get active(){return isAuto()},get scale(){return scale},get minScale(){return MIN_RENDER_PX},get dpr(){return renderer.getPixelRatio()},get sampleCount(){return intervals.length},tick,reset,setScale};
 })();
 window.__zlDynQ=dynQ;
-{const qb=$('qualityBtn'),qn={auto:'自动',low:'省电',medium:'均衡',high:'高清'},nx={auto:'low',low:'medium',medium:'high',high:'auto'};
- if(qb){qb.textContent='画质：'+qn[qualityPref];qb.title='当前画质：'+qn[qualityPref]+'（'+qn[quality]+'；点击切换，刷新后生效）';
-  qb.onclick=()=>{try{localStorage.setItem('ZL.quality',nx[qualityPref])}catch{}const u=new URL(location.href);u.searchParams.delete('q');location.href=u.pathname+u.search+u.hash};}}
+// Keep the world and camera alive. Only replace quality-dependent GPU resources.
+let shadowUpgrade=0;
+function applyShadowSize(){
+ sun.shadow.map?.dispose();sun.shadow.map=null;
+ sun.shadow.mapSize.set(QS.shadow,QS.shadow);
+ renderer.shadowMap.needsUpdate=true;
+ dirty=true;
+}
+function switchQuality(pref){
+ const next=resolveQuality(pref),changed=next!==quality;
+ qualityPref=pref;
+ dynQ.restart();
+ if(changed){
+  photo48.dispose();
+  quality=next;Q_LOW=next==='low';Q_MED=next==='medium';Q_HIGH=next==='high';
+  QS=qualitySettings();
+  renderer.shadowMap.enabled=!Q_LOW;
+  clearTimeout(shadowUpgrade);
+  // Reuse the existing shadow until the first new frame has been presented.
+  if(sun.shadow.map && sun.shadow.mapSize.x<QS.shadow)
+   shadowUpgrade=setTimeout(applyShadowSize,350);
+  else applyShadowSize();
+  photo48=createPhoto48();
+  photo48.prepareBase();
+  // When details are still loading, their completion callback starts the bake.
+  if(detailPos>=detailTasks.length)photo48.startEnhance();
+ }
+ document.documentElement.dataset.quality=quality;
+ document.documentElement.dataset.qualityPref=pref;
+ resize();
+}
+{
+ const qb=$('qualityBtn'),menu=$('qualityOptions'),names={auto:'自动',low:'省电',medium:'均衡',high:'高清'};
+ let pending=qualityPref,frame=0;
+ function update(){
+  qb.textContent='画质：'+names[pending];
+  for(const b of menu.children)b.setAttribute('aria-pressed',String(b.dataset.tier===pending));
+ }
+ function open(on){
+  menu.hidden=!on;qb.setAttribute('aria-expanded',String(on));
+ }
+ for(const tier of QUALITY){
+  const b=document.createElement('button');
+  b.textContent=names[tier];b.dataset.tier=tier;
+  b.onclick=()=>{
+   open(false);qb.focus({preventScroll:true});
+   if(tier===pending)return;
+   pending=tier;update();
+   try{localStorage.setItem('ZL.quality',tier)}catch{}
+   try{const url=new URL(location.href);url.searchParams.delete('q');history.replaceState(history.state,'',url)}catch{}
+   // Let the menu close before resizing buffers. Coalesce rapid selections.
+   cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{
+    if(pending!==qualityPref)switchQuality(pending);
+   })});
+  };
+  menu.append(b);
+ }
+ update();
+ qb.onclick=()=>open(menu.hidden);
+ document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!$('qualityPicker').contains(e.target))open(false)},true);
+ document.addEventListener('keydown',e=>{
+  if(menu.hidden||e.key!=='Escape')return;
+  open(false);qb.focus();e.stopPropagation();
+ },true);
+}
 let rng=3412;function rand(){return (rng=Math.imul(1664525,rng)+1013904223>>>0)/4294967296}
 const boxGeo=new T.BoxGeometry(),planeGeo=new T.PlaneGeometry(),cylGeo=new T.CylinderGeometry(.5,.5,1,12),ballGeo=new T.SphereGeometry(.5,10,7),rockGeo=new T.DodecahedronGeometry(.5),treeGeo=new T.IcosahedronGeometry(.5,1);
 let world,groups,cache=new Map(),corners;
@@ -257,7 +323,7 @@ function glaze75(m,sash=false){
 // World-space, baked once on build. Use real crown centres and the scene's sun vector.
 // Store the transmittance mask in one channel on WebGL 2, not in the static colour maps.
 const dapple75=(()=>{
- if(!POST_OK){const t=new T.DataTexture(new Uint8Array(4),1,1,T.RedFormat);t.needsUpdate=true;return {start(){},stem(){},crown(){},finish(){},out:t}}
+ if(Q_LOW||!POST_CAPABLE){const t=new T.DataTexture(new Uint8Array(4),1,1,T.RedFormat);t.needsUpdate=true;return {start(){},stem(){},crown(){},finish(){},out:t}}
  const N=2048,span=180,S=N/span,gl2=renderer.capabilities.isWebGL2;
  const make=(n,read=false)=>{const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d',{willReadFrequently:read})};
  const ink=make(N,gl2),out=gl2?new T.DataTexture(new Uint8Array(N*N),N,N,T.RedFormat):new T.CanvasTexture(ink.canvas);
@@ -556,8 +622,8 @@ function flush(){
   }
   const mesh=new T.InstancedMesh(geo,m,list.length);
   list.forEach((v,i)=>{mesh.setMatrixAt(i,v);if(v.flatCol!=null&&mesh.setColorAt)mesh.setColorAt(i,new T.Color(v.flatCol))});
-  mesh.castShadow=!Q_LOW&&!m.transparent&&!m.isMeshBasicMaterial&&geo!==planeGeo&&geo!==sprig50&&geo!==tall77;
-  mesh.receiveShadow=!Q_LOW&&!m.isMeshBasicMaterial;
+  mesh.castShadow=!m.transparent&&!m.isMeshBasicMaterial&&geo!==planeGeo&&geo!==sprig50&&geo!==tall77;
+  mesh.receiveShadow=!m.isMeshBasicMaterial;
   mesh.matrixAutoUpdate=false;
   mesh.computeBoundingSphere();
   world.add(mesh)

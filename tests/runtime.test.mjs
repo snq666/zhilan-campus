@@ -119,6 +119,31 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
       photoUsePost: typeof photo48 === 'object' && photo48.usePost ? photo48.usePost() : null
     })`);
     assert.equal(st.quality, 'low');
+    const picker = await ev(`(async()=>{
+      const btn=$('qualityBtn'),menu=$('qualityOptions'),worldBefore=world,view=canvas;
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      btn.click();
+      const options=Array.from(menu.children,b=>b.textContent);
+      const opened=menu.getBoundingClientRect().width>0&&!menu.hidden && qualityPref==='low';
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+      const closed=menu.hidden;
+      const changes=[];
+      for(const tier of ['medium','high','auto','low']){
+        btn.click();
+        menu.querySelector('[data-tier="'+tier+'"]').click();
+        await frame();await frame();await frame();
+        changes.push([qualityPref,dynQ.active,menu.hidden,world===worldBefore&&view===canvas,
+          localStorage.getItem('ZL.quality'),renderer.shadowMap.enabled]);
+      }
+      return {options,opened,closed,changes};
+    })()`);
+    assert.deepEqual(picker.options,['自动','省电','均衡','高清']);
+    assert.ok(picker.opened && picker.closed);
+    for(const [i,tier] of ['medium','high','auto','low'].entries()){
+      const entry=picker.changes[i];
+      assert.deepEqual(entry.slice(0,5),[tier,tier==='auto',true,true,tier]);
+      if(tier!=='auto')assert.equal(entry[5],tier!=='low');
+    }
     assert.deepEqual(st.canvas, [390, 844]);
     assert.equal(st.shadows, false);
     assert.equal(st.pixelRatio, 1);
