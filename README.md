@@ -68,7 +68,7 @@ node server/local.mjs --host 0.0.0.0 --port 8080
 
 ## 画质与自动调节
 
-- 画质按钮在 `自动 / 省电 / 均衡 / 高清` 之间循环切换（刷新后生效），也可用 URL 参数 `?q=auto|low|medium|high` 或 `localStorage.ZL.quality` 固定。默认 `auto`：桌面解析为高清；触屏设备按设备内存/核心数解析为均衡或省电，但仍会根据帧耗时做保守调节。
+- 画质按钮在 `自动 / 省电 / 均衡 / 高清` 之间循环切换（刷新后生效），也可用 URL 参数 `?q=auto|low|medium|high` 或 `localStorage.ZL.quality` 固定。默认 `auto`：桌面解析为高清；触屏设备只有明确受限（内存 ≤4GB，或核心数 ≤2，或内存 ≤6GB 且核心数 ≤4）才从省电开始，缺少 `deviceMemory`/核心数指标（iOS Safari/Edge 常见）或中高性能设备默认从均衡开始，不再一律压到省电；但仍会根据帧耗时做保守调节。策略函数在 `src/quality.js`，可用 `tests/quality.test.mjs` 验证不同能力组合。
 - 三档配置（`src/core.js` 的 `QS`）：渲染像素比 `1 / 1.5 / 2`、最大画布宽 `1280 / 1920 / 2880`、阴影贴图 `1024 / 2048 / 4096`、photo48 分辨率 `256 / 512 / 2048`、光照图集 `128 / 256 / 1024`、离屏浮点缓冲 MSAA `0 / 0 / 4`；Canvas 初始化的 `antialias` 三档均为 `false`，高档 MSAA 仅通过 photo48 的 RenderTarget `samples:4` 实现。低档关闭阴影并使用简化植被/几何与课堂家具 LOD。
 - `auto` 模式下 `dynQ` 每 2.5 秒统计一次**连续活跃渲染**期间的帧间隔：只在实际发生 `renderer.render()` 的帧采样，空闲帧不会触发采样且会重置基准（页面失焦/进入后台也会清空窗口，恢复后重新预热）；持续偏低时按 0.1 步进降低渲染像素比，最低到 `0.75` 倍，恢复后再按 0.05 步进回升。降档后至少冷却 7 秒，升档至少 10 秒，避免反复抖动。手动选择低/中/高时不启用动态调节。
 - 墙面 `MOBILE_TILE`（手机 mosaic shader 抗走样/抗条纹分支）与 `polygonOffset` 共面层级保留；真机若仍见墙面闪烁，请按报告中的路线在贴近墙面位置验证并记录。
@@ -81,6 +81,12 @@ node server/local.mjs --host 0.0.0.0 --port 8080
 
 面板中「开始基准测试」自动预热 5 秒、正式采样 20 秒，完成后显示 JSON 报告；**不会自动下载**，需点击「导出 JSON」按钮手动导出。报告包含时间戳、设备/浏览器/画质/DPR、时长、平均 FPS、P50/P95/最大帧时间、CPU step/render 平均耗时、GPU 平均耗时（支持时）、Draw Calls/Triangles 平均与最大、Dropped Frames 等。推荐在室外广场、走廊、普通教室、屈原池/植被等场景分别运行测试；测试时保持稳定移动/视角，不要切换画质。模块在页面失焦时自动中止测试并清理输入状态。
 
+## 诊断数据（本地）
+
+- `src/diag.js` 提供轻量诊断：默认开启一个环形缓冲区，只在浏览器本地 `localStorage`（键 `ZL.diag.v1`，最多 120 条最近事件，另保留最近一次 `prev` 运行记录）保存阶段时间、画质、画布尺寸、renderer 内存、错误/异常与 WebGL context-lost/restored 事件。
+- 默认不开启面板；加 `?diag=1` 打开面板，或用 `?diag=0` / `localStorage.ZL.diag='0'` 禁用记录。面板里写明「仅保存在本机浏览器，不上传」，导出的 JSON/复制的文本中 URL 只保留 origin+pathname（自动去掉 query/hash），并带 `storage:{localOnly:true,upload:false,key,maxEvents}` 说明。
+- 面板的「清除数据」按钮或控制台 `__zlDiag.clear()` 会清空事件、上次运行记录和本地存储并取消待保存定时器；关闭面板会停止 1 秒刷新定时器。模块不会向任何服务器发送诊断信息。
+
 ## 从哪里改
 
 不要直接编辑生成的 `index.html`。修改源码后重新构建、刷新浏览器，提交时一并带上重新生成的文件。脚本按 `tools/build.cjs` 中的 order **顺序拼接，共享同一作用域**，不是独立 ES Modules。保留函数名中的数字后缀有助于定位不同阶段的逻辑。
@@ -88,6 +94,8 @@ node server/local.mjs --host 0.0.0.0 --port 8080
 | 路径 | 内容 |
 | --- | --- |
 | `src/page.html`、`src/style.css` | 页面模板、控件与布局 |
+| `src/quality.js` | 设备能力检测与自动画质策略（`resolveQuality`） |
+| `src/diag.js`、`src/perf.js` | 本地诊断记录与可选性能监视器 |
 | `src/core.js` | 参数 schema、材质、构件、纹理加载 |
 | `src/building.js` | 平面规划、教室、课桌、教材和办公室 |
 | `src/stairs.js`、`src/terrace.js` | 楼梯、卫生间、阶梯教室、平台与出入口 |
@@ -96,7 +104,7 @@ node server/local.mjs --host 0.0.0.0 --port 8080
 | `src/render.js`、`src/community.js` | 渲染、键鼠触屏、视角、沉浸模式与社区交互 |
 | `assets/` | 构件源文件和 GLB、雕塑遮蔽数据、31 张书封 |
 | `server/` | 本机 HTTP 入口、SQLite 建表及社区接口 |
-| `tests/` | 构建一致性、社区和行走回归测试 |
+| `tests/` | 构建一致性、社区/局域网、质量策略、Worker 契约、浏览器运行时与行走回归测试 |
 
 ### 场景开发
 
@@ -112,10 +120,12 @@ node server/local.mjs --host 0.0.0.0 --port 8080
 首次启动自动创建 `.local/campus.sqlite`，初始不含留言或照片。两个浏览器窗口访问同一本地服务即可交互。撤回凭据保存在发布者浏览器里。此服务面向本机开发，不是开放式托管服务。请勿提交本地数据库、个人照片或密钥。
 
 ```sh
-node tools/build.cjs --check
-node --test tests/community.test.mjs tests/lan.test.mjs
-node --test tests/runtime.test.mjs
+npm test                 # build --check + community + lan + quality + worker（12 个测试）
+npm run test:runtime     # 需要 Edge/Chromium 的浏览器运行时测试（1 个测试）
+npm run test:all         # 上面全部（13 个测试）
 ```
+
+也可以单独运行 `npm run build`、`node tools/build.cjs --check`、`npm run test:quality` 或对应的 `node --test tests/<file>`。GitHub Actions 的 `check` job 运行 `npm test`，单独的 `runtime` job 通过 `browser-actions/setup-chrome` 提供 `CHROME_PATH` 运行 `npm run test:runtime`；`publish` 需要两者同时通过。Worker 契约测试会输出 Node 的 `MODULE_TYPELESS_PACKAGE_JSON` 警告，这是直接导入 `deploy/_worker.js` 的提示，不影响测试或 Cloudflare 部署。
 
 构建检查用于确认生成页面与源码一致；社区和局域网测试覆盖发布、限流、点赞、回复、撤回、图片读取、Host 白名单、监听参数解析、localhost/局域网 Host 静态访问、404、路径穿越拒绝和同源 API。
 

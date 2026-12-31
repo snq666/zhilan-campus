@@ -1,17 +1,16 @@
 # 芷兰校园项目：移动端性能与稳定性专项优化报告
 
-> 分支：`feat/mobile-performance-stability`（从最新 `origin/main` 创建，合并了此前 `feat/stability-mobile-load` 的渐进加载与性能监视工作）
-> 修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）
-> 最新代码 commit：`6aa9f67`（本轮 iOS 三问题修复：页面缩放、飞行退出落点距离、诊断面板文本选择，已推送 `feat/mobile-performance-stability`）；此前提交 `deed76a`、`2eaa1c5`、`a436e10`、`861c449` 等；未合并/部署到公网
-> 构建：Node.js 24+，`node tools/build.cjs`。真实手机未实测；所有“手机”数据均为本机 Edge headless 的设备模拟，不能当作真机性能结论。
+> 当前主线状态（2026-12-31）：移动端优化分支已通过 PR #1 合并到 `main`（merge commit `edab1d6` / `edab1d60d17b354a24417a258c0b85ce78ae881e`），并已由仓库所有者部署到 `https://zhilan.bond/`；远程功能分支已删除。当前工程基线升级分支：`feat/engineering-foundation`（基于 `main` `edab1d6`）。
+> 历史修改前 `main` commit：`81d5aa4`（`芷兰教学楼 · 第一人称校园漫游`）；移动端分支最终功能 commit：`b9f12e1`，经 PR #1 合并。
+> 构建：Node.js 24+，`node tools/build.cjs`。真实 iPhone 17 Pro Max / iOS 27.2.1（Safari、Edge）与桌面端已由用户完成人工验收并反馈整体通过（2026-12-31）；本报告中的 FPS/加载耗时/无头浏览器数据仍为桌面 Chromium/Edge 设备模拟，不是手机实测性能指标。墙面闪烁、10 分钟长稳、多指复杂手势等细分项目未逐项提供记录。
 
 ## A. 版本信息
 
-- 同步前远程 `origin/main`：`81d5aa4`（实际远程状态，不是旧 ZIP 中的实现）。
-- 工作分支：`feat/mobile-performance-stability`。
-- 合并来源：`feat/stability-mobile-load`（旧本地渐进加载/性能监视/服务端加固分支，使用 `--allow-unrelated-histories` 合并并手工解决冲突）。
-- 修改后功能/合并提交：`3544179`；审查修正提交：`81a73a86`（父提交 `60eeea70`）；本分支未推送、未创建 PR、未部署 `zhilan.bond`。
-- 本地服务：既有进程 PID 46856（显式 `--host 0.0.0.0 --port 3000`）仍在运行，方便局域网访问；代码默认监听 `127.0.0.1`。
+- 历史同步前远程 `origin/main`：`81d5aa4`（实际远程状态，不是旧 ZIP 中的实现）。
+- 当前工程分支：`feat/engineering-foundation`（基于 `main` `edab1d6`）；历史移动端工作分支 `feat/mobile-performance-stability`（功能提交 `b9f12e1`）已合并到 `main`（PR #1 / merge `edab1d6`），按维护者要求删除远程分支，本地保留历史分支。
+- 合并来源（历史）：`feat/stability-mobile-load`（使用 `--allow-unrelated-histories` 合并并手工解决冲突）。
+- 线上状态：`https://zhilan.bond/` 已由仓库所有者部署并确认手机/电脑验收通过；本地 API 与 Cloudflare Worker 的路由/接口保持一致，重复逻辑作为后续重构事项记录（见第 18 节）。
+- 本地服务：默认监听 `127.0.0.1:3000`；需要局域网测试时显式加 `--host 0.0.0.0`。
 
 ## B. 修改清单
 
@@ -38,7 +37,8 @@
 |---|---|---|
 | `node tools/build.cjs` | 通过 | 生成 index.html；最近一次构建成功（见构建输出） |
 | `node tools/build.cjs --check` | 通过 | 源码与 index.html 一致 |
-| `node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` | 通过 | 5 个顶层测试全部 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
+| `npm test` | 通过 | 12 个测试 pass（构检 + community + LAN + quality + worker）；2026-12-31 本机 Node v24.19.0（当前工程基线新增质量/Worker 契约测试） |
+| `npm run test:all` | 通过 | 13 个测试 pass（含浏览器运行时测试）；运行环境 Node v24.19.0、本机 Edge headless |
 | 运行时测试内：低档加载/画质/阴影/DPR | 通过 | 390×844 DPR3 模拟，画质 low 解析正确 |
 | 运行时测试内：飞行切换/移动/上升/退出安全落地 | 通过 | 使用上游 `switchFly97/stepBody` 接口，退出后保留终点附近坐标，验证合法支撑面与无碰撞 |
 | 运行时测试内：iOS 页面缩放策略 | 通过（Chromium 模拟） | viewport 含 `minimum-scale=1/maximum-scale=1/user-scalable=no`；`gesturestart/gesturechange/gestureend/dblclick` 在 3D 页面被 `preventDefault`，输入框不拦截；html/body/view `touch-action:none`、`overscroll-behavior:none`；真实 iOS Safari 手势仍需真机验证 |
@@ -48,9 +48,9 @@
 | 运行时测试内：错误 UI/重试/增强失败/context 逻辑 | 通过 | 失败可显示重试与兼容按钮并恢复；增强失败只提示不阻塞 |
 | 运行时测试内：auto 模式动态调节 | 通过 | `__zlDynQ.active===true`，空闲/失焦重置采样，实际渲染帧采样计数 +1，最低比例 `0.75` 且 renderer 像素比不低于下限 |
 | 运行时测试内：移动 UA 旋转逻辑 | 通过 | 竖屏 390×844 下 `phone98/rotated99` 为真，画布逻辑尺寸 844×390，视角增量随旋转映射 |
-| 真实手机测试 | 未执行 | 当前无连接真机，不能声称手机已实测 |
-| 真实手机墙面闪烁验证 | 未执行 | 桌面无头无法确认手机 GPU/Mali/Adreno 上的纹理/阴影闪烁 |
-| 完整 10 分钟长稳/多指复杂手势 | 未执行 | 已做逻辑检查与自动化接口测试，仍需真机 |
+| 真实手机测试（人工整体验收） | 用户反馈通过（2026-12-31） | 用户确认 iPhone 17 Pro Max / iOS 27.2.1（Safari、Edge）与桌面端验收通过、线上部署可用；未提供分项耗时/FPS 数据，不属于自动化记录 |
+| 真实手机墙面闪烁验证 | 用户未反馈明显问题；细分未记录 | 用户整体反馈通过；仍需按 E 节路线单独记录设备/驱动/具体画面 |
+| 完整 10 分钟长稳 / 多指复杂手势 | 未提供细分记录 | 用户确认整体体验通过；如需量化，仍需按 E 节路线补测 |
 
 ## D. 性能优化
 
@@ -86,8 +86,8 @@
 
 ## F. GitHub 交付
 
-- 原因：当前为合并后的本地独立分支，尚未向 `main`/`zhilan.bond` 推送或合并；等待确认后再提交 PR。
-- 本地分支：`feat/mobile-performance-stability`；功能/合并提交 `3544179`；本报告更新提交紧随其后在同一分支。
+- 历史移动端分支已通过 PR #1 合并到 `main`（merge commit `edab1d6`），并已部署到 `https://zhilan.bond/`，远程功能分支已删除；本地保留 `feat/mobile-performance-stability` 历史分支 `b9f12e1`。
+- 本轮工程基线改动在独立分支 `feat/engineering-foundation`；不会直接修改 `main`、不会触发生产部署（详见第 18 节）。
 
 ## 本轮交互与安全落点修复（基于 `a436e10`）
 
@@ -132,7 +132,7 @@ index.html（内联 bootstrap + 生成脚本）
 ## 4. 文件与测试覆盖
 
 - 文件清单见 B 节；新增 `src/perf.js`、`tests/lan.test.mjs`、`tests/runtime.test.mjs`。
-- 自动化：`npm test`（构建检查 + community + lan）；`npm run test:all`（再加 runtime）；当前 5 个测试全部通过（构建检查 + community + lan + runtime，含新增飞行落地失败/支撑面断言）。
+- 自动化：`npm test`（构建检查 + community + lan + quality + worker）；`npm run test:all`（再加 runtime）；当前 12 + 1 个测试全部通过（含新增飞行落地失败/支撑面断言）。
 - 浏览器测试（Edge headless）：低档首次加载/画质/阴影/DPR、飞行切换/移动/上升/退出安全落地、性能统计、错误/重试/增强失败 UI、auto 动态比例、移动 UA 竖屏旋转映射均通过。
 
 ## 5. 渐进式加载与 A/B/C
@@ -176,11 +176,11 @@ A 阶段只做基础校园、光照、碰撞、输入和首次渲染；B 阶段�
 
 ## 11. 浏览器测试结果
 
-- 本机 Edge headless + CDP，390×844 DPR3 移动视口/桌面 1280×800；验证首次可进入、错误/重试/兼容/增强失败 UI、画质档位与低档 Canvas antialias=false、飞行状态、性能监视器默认关闭/开启/关闭恢复/重复开关幂等/GPU Query 仅在真实渲染帧启动、空转不采样、`auto` 动态比例空闲/失焦重置与 DPR 下限 0.75、移动 UA 纵向旋转映射；未发现运行时异常。真实移动 GPU 行为未测。
+- 本机 Edge headless + CDP，390×844 DPR3 移动视口/桌面 1280×800；验证首次可进入、错误/重试/兼容/增强失败 UI、画质档位与低档 Canvas antialias=false、飞行状态、性能监视器默认关闭/开启/关闭恢复/重复开关幂等/GPU Query 仅在真实渲染帧启动、空转不采样、`auto` 动态比例空闲/失焦重置与 DPR 下限 0.75、移动 UA 纵向旋转映射；未发现运行时异常。真实移动 GPU 的细分行为未有自动化采集；用户已人工验收整体通过。
 
 ## 12. 真实手机测试结果
 
-**未测试。** 无真实手机接入，所有移动数据来自桌面 Edge headless 设备模拟与 UA 模拟，不代表手机性能；墙面纹理闪烁、iOS Safari 安全区/地址栏、真实多指手势、Context Lost 恢复需真机验证。
+**人工验收通过（2026-12-31，用户反馈）**：用户确认 iPhone 17 Pro Max / iOS 27.2.1（Safari、Edge）与桌面端整体验收通过并被部署到线上网站；本报告的 FPS/加载耗时仍来自本机 Edge headless 模拟，不代表手机性能，墙面闪烁/多指/Context Lost 等细分项目未单独记录。
 
 ## 13. 修复前后性能对比
 
@@ -212,7 +212,7 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 2. 基础 build + first render 在 CPU 8x 下仍有约 9.8s 长任务（未在合并后重新测真机）；可继续把基础建筑/地面/首帧拆成更细的帧任务，但需权衡复杂度和视觉一致性。
 3. 动态画质当前仅调渲染像素比；若后续有数据支持，可在 `auto` 下谨慎加入阴影/后处理降级，需避免视觉跳变与重复重建。
 4. 植被空间分区/`flush` 与低档 LOD 已保留/加强，但未做所有场景的逐项前后统计；建议在真机用 perf 面板分别在入口/走廊/庭院/植被场景导出 JSON 对比。
-5. 当前工作分支已推送到 `origin/feat/mobile-performance-stability`，未合并 `main`、未创建 PR、未部署。
+5. 历史移动端分支已合并 `main`（PR #1 / `edab1d6`）并部署到 `https://zhilan.bond/`；本轮工程基线工作在 `feat/engineering-foundation`。
 
 
 ## 15. 本轮代码审查修正
@@ -224,7 +224,7 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 3. **低画质抗锯齿**：`QS.low.aa` 改为 `false`；Canvas `antialias` 在 Renderer 创建时决定且三档均为 `false`；高档 MSAA 保留在 photo48 RenderTarget 的 `samples:4`，不尝试运行时修改 Renderer 初始化参数。
 4. **性能命名与口径**：面板明确区分 RAF FPS / RAF 帧耗时、实际渲染帧/秒、`renderer.render` 调用/秒、CPU Step、CPU Render、GPU Time；GPU Timer Query 只覆盖实际渲染帧，空闲帧不启动查询。
 5. **测试与可移植性**：`tests/runtime.test.mjs` 支持 `EDGE_PATH` / `CHROME_PATH` / `BROWSER_PATH` 与平台常见路径探测，启动失败输出明确原因，失败时附加浏览器 stderr 与控制台错误；补充默认关闭、开启采样、关闭恢复、重复开关不重复包装、空闲/失焦不误判、DPR 下限与低档 antialias 断言。
-6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；真实手机与手机 GPU 纹理闪烁/多指/iOS Safari 仍未实测，需按第 E 节路线在真机验证。
+6. **本轮验证**：`node tools/build.cjs`、`node tools/build.cjs --check`、`node --test tests/community.test.mjs tests/lan.test.mjs tests/runtime.test.mjs` 全部通过；自动化为 Chromium/Edge headless 模拟，真实 iPhone/桌面整体验收为用户人工反馈通过（2026-12-31），细分真机数据仍未记录。
 7. **提交信息**：本轮代码/文档修正提交 `81a73a864c6835b9c13e8bb641ba6c059a87ff17`，父提交 `60eeea707792a4a74490cd9838d7de2d592f119b`；分支 `feat/mobile-performance-stability`。
 
 ## 16. Node.js 24+ 环境要求
@@ -250,5 +250,18 @@ node server/local.mjs --host 0.0.0.0 --port 3000  # 显式开放 LAN
 - `npm run test:runtime`：**通过**（1/1，Chromium/Edge headless 390×844 DPR3 模拟，约 11s）
 - `npm run test:all`：**通过**（5/5，含新增 iOS 缩放/诊断选择/实际移动落点断言）
 - `tests/runtime.test.mjs` 保留原有摇杆、多指、pointercancel、长按上升/下降等断言；新增实际飞行移动（KeyW 离场 → 失败保持 → KeyS 回场 → 正常退出）测试，不直接改 x/y/z 模拟移动
-- **真实 iPhone 17 Pro Max / iOS 27.2.1（Safari 与 Edge）未执行**：iOS WebKit 的 `gesture*` 事件、真实两指捏合、长按 callout/文本选择、真实触摸摇杆与飞行按钮仍需真机验收；桌面 Chromium 模拟不能等同于 iOS Safari 行为
+- 自动化仍仅执行桌面 Chromium/Edge headless 模拟（`tests/runtime.test.mjs`）；用户已人工验收 iPhone 17 Pro Max / iOS 27.2.1（Safari、Edge）和桌面端整体通过（2026-12-31，用户反馈）。iOS WebKit 的细分手势/长按/两指/摇杆记录与量化数据仍未采集。
 - 最新代码提交：`6aa9f67094fdcc09921464a83ed09497a7ed2558`（`fix: iOS 页面缩放、飞行退出落点距离限制与诊断面板文本选择`，提交到 `feat/mobile-performance-stability` 并推送到 `origin/feat/mobile-performance-stability`；本报告文档提交紧随其后，不改 `main`、不合并、不创建 PR、不部署）
+
+
+## 18. 工程基线升级（feat/engineering-foundation，2026-12-31）
+
+本轮在最新 `main` `edab1d6` 上小步完成工程基线整理，不改变校园场景、API 数据格式或部署方式：
+
+- **画质策略模块化**：新增 `src/quality.js`（由 `tools/build.cjs` 按拼接顺序加载），抽出 `qualityCaps()/resolveQuality(pref, caps)`。桌面 `auto` 仍解析为 `high`；触屏设备只有明确受限（`deviceMemory<=4`、或核心数 `<=2`、或 `deviceMemory<=6 && cores<=4`）才解析为 `low`；缺少 `deviceMemory`/核心数等能力指标（iOS Safari/Edge 常见）时默认 `medium`，不再被误判为 `low`。手动 `?q=low|medium|high`/localStorage 选择保持不变。新增 `tests/quality.test.mjs` 覆盖桌面、手动、未知指标、受限移动设备和高性能移动设备组合。
+- **诊断数据**：`src/diag.js` 导出/本地保存的 URL 去除 query/hash，仅保留 origin+pathname；面板明确写明“仅保存在本机浏览器，不上传”和记录范围；新增「清除数据」按钮与 `__zlDiag.clear()`，同时清空事件、`prev` 与 `localStorage ZL.diag.v1` 并取消待保存定时器；关闭/隐藏面板会停止 1 秒刷新定时器；禁用诊断（`?diag=0`/`ZL.diag='0'`）时不写入本地记录。导出报告结构增加 `storage:{localOnly:true,upload:false,key,maxEvents}`；仍然没有任何上传网络请求。运行时测试新增 URL 脱敏、本地范围提示和清除按钮/API 断言。
+- **测试与 CI**：`npm test` 现在运行构建检查 + community + LAN + quality + worker 契约测试（12 个测试）；`tests/worker.test.mjs` 覆盖 Worker 静态回退、`/api/notes`、`/api/photos` 状态码/错误契约与访问计数不改变响应。`.github/workflows/campus.yml` 拆出并行 `runtime` job（`browser-actions/setup-chrome@v1` 提供 `CHROME_PATH` 运行 `tests/runtime.test.mjs`），`publish` 需要 `check` 和 `runtime` 同时通过，任一测试失败不会阻止另一重要测试执行；`check` 改跑 `npm test`（含 `build.cjs --check` 构建一致性检查）。
+- **本地 API 与 Worker**：核对 `server/api.mjs` 与 `deploy/_worker.js`，留言/相册路由、状态码与响应字段保持一致；当前发布包只包含 `index.html` 与 `deploy/_worker.js`，抽取共享模块需要调整 Pages/Wrangler 部署包结构，属于有风险的构建变更，本轮先不重构，已用 `tests/worker.test.mjs` 固定关键接口契约，后续可作为独立任务评估共享逻辑抽取。
+- **验证记录**：`node tools/build.cjs` 生成 `index.html`（4019923 bytes）；`npm test` 12/12 通过；`npm run test:runtime` 1/1 通过（Edge headless 模拟）；`npm run test:all` 13/13 通过（详见本次提交输出）。仍无新的真机/线上环境测试由自动化发起；线上人工验收结论沿用第 C 节。
+- **风险/回滚**：低风险；删除 `src/quality.js` 并把 `tools/build.cjs` 的 order 恢复为原列表即可回滚画质策略，诊断与 CI/测试改动可按文件独立回滚。
+- **暂缓事项**：本地 API/Worker 业务逻辑共享模块抽取（需改 Cloudflare Pages 部署包与构建/打包流程）；更细粒度的基础构建/首帧拆分；真机 GPU 纹理闪烁细节与 10 分钟量化指标；后续可评估把 `deploy/_worker.js` 改为显式 ESM 模块类型以消除 Node 测试时的 MODULE_TYPELESS 警告，但这会触及部署配置，本轮未改。

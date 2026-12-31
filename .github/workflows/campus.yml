@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - run: node --input-type=module --check < deploy/_worker.js
-      - run: npm run build && npm test
+      - run: npm test
       - name: Package only the page and Pages API
         run: |
           mkdir public-site
@@ -28,8 +28,24 @@ jobs:
           name: campus-site
           path: public-site/
           retention-days: 5
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Chromium for runtime tests
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Run browser runtime tests
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npm run test:runtime
   publish:
-    needs: check
+    needs: [check, runtime]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'snq666/zhilan-campus'
     environment:
       name: production

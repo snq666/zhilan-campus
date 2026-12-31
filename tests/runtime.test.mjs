@@ -116,6 +116,8 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
       diagEvents: (window.__zlDiag ? window.__zlDiag.events.map(e => e.name) : []),
       diagSnap: window.__zlDiag ? window.__zlDiag.snapshot() : null,
       diagExportOk: (() => { try { const o = JSON.parse(window.__zlDiag.export()); return !!(o && Array.isArray(o.events) && o.device && o.snapshot); } catch (e) { return false; } })(),
+      diagExportUrl: (() => { try { return JSON.parse(window.__zlDiag.export()).url; } catch (e) { return ''; } })(),
+      diagStorage: (() => { try { return JSON.parse(window.__zlDiag.export()).storage; } catch (e) { return null; } })(),
       photoUsePost: typeof photo48 === 'object' && photo48.usePost ? photo48.usePost() : null
     })`);
     assert.equal(st.quality, 'low');
@@ -142,6 +144,9 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.ok(st.diagEvents.includes('enter'));
     assert.ok(st.diagSnap && st.diagSnap.geometries > 0 && st.diagSnap.textures > 0);
     assert.equal(st.diagExportOk, true);
+    assert.ok(st.diagExportUrl && !/[?#]/.test(st.diagExportUrl), 'diag export URL must drop query/hash: ' + st.diagExportUrl);
+    assert.equal(st.diagStorage.localOnly, true);
+    assert.equal(st.diagStorage.upload, false);
     assert.equal(st.photoUsePost, false);
     const diagShow = await ev(`(() => { window.__zlDiag.show(); const shown = !!(document.getElementById('zlDiagPanel') && !document.getElementById('zlDiagPanel').hidden); window.__zlDiag.hide(); const hidden = document.getElementById('zlDiagPanel').hidden; return {shown, hidden}; })()`);
     assert.equal(diagShow.shown, true);
@@ -205,6 +210,29 @@ test('mobile low mode: ready, quality, flight state, perf API, loading controls'
     assert.equal(diagSelectionCheck.textareaSelect, 'text');
     assert.equal(diagSelectionCheck.inputContextAllowed, true);
     assert.equal(diagSelectionCheck.copyExportButtons, true);
+
+    const diagClearCheck = await ev(`(() => {
+      window.__zlDiag.show();
+      const panel = document.getElementById('zlDiagPanel');
+      const pre = panel.querySelector('pre');
+      const clearBtn = Array.from(panel.querySelectorAll('button')).find(b => /清除/.test(b.textContent));
+      const localNotice = /本机|本地/.test(pre.textContent) && /不上传/.test(pre.textContent);
+      window.__zlDiag.mark('clear-test', '1');
+      const before = window.__zlDiag.events.length;
+      if (clearBtn) clearBtn.click();
+      const after = window.__zlDiag.events.length;
+      let stored = null;
+      try { stored = localStorage.getItem('ZL.diag.v1'); } catch (e) {}
+      const prev = window.__zlDiag.prev;
+      window.__zlDiag.hide();
+      return { hasClear: !!clearBtn, localNotice, before, after, stored, prev };
+    })()`);
+    assert.equal(diagClearCheck.hasClear, true, 'diagnostics panel should expose a clear-data button');
+    assert.equal(diagClearCheck.localNotice, true, 'diagnostics panel should state local-only/no-upload scope');
+    assert.ok(diagClearCheck.before >= 1);
+    assert.equal(diagClearCheck.after, 0, 'clear button should empty diagnostics events');
+    assert.equal(diagClearCheck.stored, null, 'clear button should remove saved diagnostics from localStorage');
+    assert.equal(diagClearCheck.prev, null);
 
     const flight = await ev(`(() => {
       yardView();
